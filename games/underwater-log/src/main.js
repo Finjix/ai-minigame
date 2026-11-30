@@ -1,5 +1,5 @@
 // 入口：加载页 → 建场 → 每帧（输入 / 自动玩 → 玩法 → 镜头 → 3D → 界面）
-// 试玩外壳用 shared/playable，按定稿规则：开场等 2.5 秒（和停手一样）才自动玩，自动玩期间一律显示「轻划移动」和滑动手势；手一碰就交给玩家，停手 2.5 秒又自动玩；
+// 试玩外壳用 shared/playable，按定稿规则：开场等 1.5 秒才自动玩，自动玩期间一律显示「轻划移动」和滑动手势；手一碰就交给玩家，停手 2.5 秒又自动玩（站在功能区干活、等货不算停手）；
 // 没有「我来操作！」按钮；左上 logo 下和结束页都有「立即体验」（微信里也显示）；最后一个地块买完 2.4 秒（或者满 115 秒）强制结束，结束页出来 5 秒强制跳转。
 import '../../../shared/playable/adapter.js';
 import * as THREE from 'three';
@@ -19,7 +19,7 @@ import { createMid } from '../../../shared/playable/midjump.js';
 import { smooth, backOut, lerp, hash } from '../../../shared/playable/util.js';
 
 let W = 1080, H = 1920, ready = false, failed = false;
-const flow = { touching: false, lastTouch: 0, firstTouch: Infinity, auto: false, autoT: 0,   // 开局也等停手 2.5 秒才自动玩（lastTouch 从 0 算）
+const flow = { touching: false, lastTouch: 0, relT: 0, firstTouch: Infinity, auto: false, autoT: 0,   // 开局等 T.start（1.5 秒）才自动玩（lastTouch 从 0 算）
    ended: false, endT: Infinity, joy: null };
 let MID = null;   // 中间跳转页，建完界面图集后创建
 const joy = { id: null, ox: 0, oy: 0, dx: 0, dy: 0 };
@@ -98,8 +98,8 @@ function touchMove(p) {
   if (h > OP) { joy.ox = x - o / h * OP; joy.oy = y - c / h * OP; o = o / h * OP; c = c / h * OP; }
   joy.dx = o; joy.dy = c;
 }
-function touchEnd(p) { if (p.id !== joy.id) return; joy.id = null; joy.dx = joy.dy = 0; flow.touching = false; flow.lastTouch = gameT; }
-function releaseJoy() { if (flow.touching) flow.lastTouch = gameT; joy.id = null; joy.dx = joy.dy = 0; flow.touching = false; flow.joy = null; }   // 中间页弹出：正在按的摇杆松开、按停手算；本来在自动玩的回来接着自动玩
+function touchEnd(p) { if (p.id !== joy.id) return; joy.id = null; joy.dx = joy.dy = 0; flow.touching = false; flow.lastTouch = flow.relT = gameT; }
+function releaseJoy() { if (flow.touching) flow.lastTouch = flow.relT = gameT; joy.id = null; joy.dx = joy.dy = 0; flow.touching = false; flow.joy = null; }   // 中间页弹出：正在按的摇杆松开、按停手算；本来在自动玩的回来接着自动玩
 function firstTouch() { if (flow.firstTouch === Infinity) { flow.firstTouch = gameT; report(1004); report(2001); } }
 const hitTop = (x, y) => x >= hi.x - 10 && x <= hi.x + hi.w + 10 && y >= hi.y - 10 && y <= hi.y + hi.h + 10;
 
@@ -115,11 +115,12 @@ function updateFlow(t) {
   if (flow.ended) { GM.input.active = false; return; }
   flow.joy = flow.touching ? { x: joy.ox, y: joy.oy, dx: joy.dx, dy: joy.dy } : null;
   if (flow.touching) {
-    flow.auto = false; flow.lastTouch = t;
+    flow.auto = false; flow.lastTouch = flow.relT = t;
     const s = Math.hypot(joy.dx, joy.dy);
     if (s > TD) { const [vx, vz] = joyToWorld(); GM.input.vx = vx; GM.input.vz = vz; } else { GM.input.vx = GM.input.vz = 0; }
     GM.input.active = true;
-  } else if (t - flow.lastTouch >= T.idle) { if (!flow.auto) { console.log("[flow] auto t=" + t.toFixed(2)); if (flow.firstTouch !== Infinity) flow.autoT = t; } flow.auto = true; GM.input.active = false; }   // 开局的引导已经在显示，不重新淡入
+  } else if (!flow.auto && flow.firstTouch !== Infinity && t - flow.relT < T.busyMax && GM.busy(t)) { flow.lastTouch = t; GM.input.active = true; GM.input.vx = GM.input.vz = 0; }   // 松手了但站在功能区干活 / 等货：不算停手，从干完才开始数 2.5 秒
+  else if (t - flow.lastTouch >= (flow.firstTouch === Infinity ? T.start : T.idle)) { if (!flow.auto) { console.log("[flow] auto t=" + t.toFixed(2)); if (flow.firstTouch !== Infinity) flow.autoT = t; } flow.auto = true; GM.input.active = false; }   // 开局的引导已经在显示，不重新淡入
   else { flow.auto = false; GM.input.active = true; GM.input.vx = GM.input.vz = 0; }
   if (t >= Math.min(GM.G.endAt, T.cap)) endGame(t);
 }

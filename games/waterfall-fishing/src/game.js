@@ -46,7 +46,7 @@ export const emo = [];   // 头顶表情（UI 层画）：{ kind, p:[x,y,z], t0,
 export function build(protos, tex) {
   P = protos;
   // 主角
-  hero = { c: makeChar(P.hero, P.heroTex), p: [...L.start], v: [0, 0], vel: [0, 0], heading: Math.PI * 0.85, inWater: false, sway: [0, 0], nx: {}, full: -9, divedT: -9 };
+  hero = { c: makeChar(P.hero, P.heroTex), p: [...L.start], v: [0, 0], vel: [0, 0], heading: Math.PI * 0.85, inWater: false, sway: [0, 0], nx: {}, full: -9, divedT: -9, actT: -9, wait: false };
   hero.c.play('idle'); scene.add(hero.c.obj);
   // 背上那摞贴着后背：岸上从腰往上摞，水里人是趴着游的，从水面上的后背直接摞
   const backY = () => (hero.inWater ? WATER_Y + 0.12 : 0.88), backD = () => (hero.inWater ? -0.02 : 0.32);   // 水里人往前趴，后背在身体中心上方
@@ -280,22 +280,22 @@ function updateHero(t, dt, auto) {
     fanHero.material.uniforms.uA.value = h.fish.n < cap.fish ? 1 : 0.35; fanHero.material.uniforms.uT.value = t;
     if (h.fish.n < cap.fish && h.pack.n === 0 && t >= (h.nx.catch || 0) && t - h.divedT > 0.35) {
       const f = fishInFan(h.p, h.heading + sw, R, T.netAng);
-      if (f) { const it = catchFish(f, t); h.fish.add(it, 0.42, 1.5); h.nx.catch = t + T.catchDt; play('pop', { vol: 0.55, gap: 0.05, rate: 0.9 + 0.2 * hash(t) }); if (!G.firstCatch) { G.firstCatch = true; report(2002); } }
+      if (f) { const it = catchFish(f, t); h.fish.add(it, 0.42, 1.5); h.nx.catch = t + T.catchDt; h.actT = t; play('pop', { vol: 0.55, gap: 0.05, rate: 0.9 + 0.2 * hash(t) }); if (!G.firstCatch) { G.firstCatch = true; report(2002); } }
     }
     if (h.fish.n >= cap.fish) markFull(t);
   }
   // 交鱼
   if (h.fish.n && dist(h.p, L.dropSpot) < 0.95 && t >= (h.nx.drop || 0)) {
-    const it = h.fish.pop(); intake.add(it, 0.3, 0.9, () => play('wet', { vol: 0.35, gap: 0.05 })); h.nx.drop = t + T.dropDt;
+    const it = h.fish.pop(); intake.add(it, 0.3, 0.9, () => play('wet', { vol: 0.35, gap: 0.05 })); h.nx.drop = t + T.dropDt; h.actT = t;
   }
   // 拿货（背着鱼的时候拿不了）
   if (!h.fish.n && dist(h.p, L.pickSpot) < 0.95 && outStack.n && h.pack.n < cap.pack && t >= (h.nx.pick || 0)) {
-    const it = outStack.pop(); h.pack.add(it, 0.28, 0.9); h.nx.pick = t + T.pickDt; play('drop', { vol: 0.5, gap: 0.05 });
+    const it = outStack.pop(); h.pack.add(it, 0.28, 0.9); h.nx.pick = t + T.pickDt; h.actT = t; play('drop', { vol: 0.5, gap: 0.05 });
     if (h.pack.n >= cap.pack) markFull(t);
   }
   // 从鱼框拿鱼（没传送带的时候）
   if (frameStack && !G.unlocked.belt && !h.pack.n && dist(h.p, L.frame) < 1.7 && frameStack.n && h.fish.n < cap.fish && t >= (h.nx.frame || 0)) {
-    const it = frameStack.pop(); h.fish.add(it, 0.3, 1.0); h.nx.frame = t + T.pickDt * 0.7; play('pop', { vol: 0.4, gap: 0.05 });
+    const it = frameStack.pop(); h.fish.add(it, 0.3, 1.0); h.nx.frame = t + T.pickDt * 0.7; h.actT = t; play('pop', { vol: 0.4, gap: 0.05 });
     if (h.fish.n >= cap.fish) markFull(t);
   }
   // 柜台：送货、收钱
@@ -308,12 +308,16 @@ function updateHero(t, dt, auto) {
     if (!tl.visible || tl.done) continue;
     const on = dist(h.p, tl.c) < 0.8; tl.on = on && h.cash.n > 0;
     if (on && !G.ended && h.cash.n && t >= (h.nx.pay || 0) && tl.left > 0) {
-      const it = h.cash.pop(); tl.left -= T.billVal; h.nx.pay = t + T.payDt;
+      const it = h.cash.pop(); tl.left -= T.billVal; h.nx.pay = t + T.payDt; h.actT = t;
       it.goto(() => [tl.c[0], 0.08, tl.c[1], 0], 0.32, 1.0, (x) => { x.kill(); });
       play('pay', { vol: 0.5, gap: 0.035 });
       if (tl.left <= 0) unlock(id, t);
     }
   }
+  // 站在功能区里、东西还在来（鱼在网里、货在做、顾客在走过来）：等货也算在干活，main.js 不把这段当成停手
+  h.wait = !G.ended && ((h.inWater && h.fish.n < cap.fish)
+    || (!h.fish.n && dist(h.p, L.pickSpot) < 0.95 && h.pack.n < cap.pack && (outStack.n > 0 || intake.n > 0 || t < chef.busy))
+    || (inStand && (h.pack.n > 0 || strip.n > 0)));
 }
 function nearestFish(p) { let b = null, bd = 1e9; for (const f of school.f) { if (!f.alive) continue; const d = Math.hypot(f.x - p[0], f.z - p[1]); if (d < bd) { bd = d; b = f; } } return b; }
 function markFull(t) { if (t - hero.full > 1.6) { hero.full = t; play('warn', { vol: 0.4 }); } }
@@ -322,7 +326,7 @@ function markFull(t) { if (t - hero.full > 1.6) { hero.full = t; play('warn', { 
 function serveFrom(e, t) {
   if (!e.pack.n || t < (e.nx.serve || 0)) return;
   const cu = waitingSlot(); if (!cu) return;
-  const it = e.pack.pop(); cu.inFly++; e.nx.serve = t + T.serveDt;
+  const it = e.pack.pop(); cu.inFly++; e.nx.serve = t + T.serveDt; e.actT = t;
   const i = cu.head.items.length; cu.head.items.push(it);
   it.goto(cu.head.slot(i), 0.42, 1.7, () => {
     cu.inFly--; cu.got++; cu.lastGot = t; play('box', { vol: 0.35, gap: 0.09 });
@@ -349,7 +353,7 @@ function updateRain(t) {
 function collectCash(t) {
   if (!strip.n || t < (hero.nx.cash || 0)) return;
   const b = strip.items[strip.n - 1]; if (b.fly) return;
-  strip.pop(); hero.cash.add(b, 0.26, 1.1); hero.nx.cash = t + T.cashDt; play('coin', { vol: 0.45, gap: 0.03 });
+  strip.pop(); hero.cash.add(b, 0.26, 1.1); hero.nx.cash = t + T.cashDt; hero.actT = t; play('coin', { vol: 0.45, gap: 0.03 });
 }
 
 // ------------------------------------------------------------------ 加工台（厨师）
@@ -500,4 +504,6 @@ export function update(t, dt, auto) {
   for (let i = emo.length - 1; i >= 0; i--) if (t > emo[i].t0 + emo[i].dur) emo.splice(i, 1);
 }
 export const state = () => ({ hero, front, crowd, tiles, strip, outStack, intake, frameStack, school });
+// 玩家站在功能区干活（刚拿 / 放 / 付过东西，或者在等货）：main.js 拿它推迟「停手 2.5 秒自动玩」。等货最多算 T.busyWait 秒，站着不动等不来就照常接手
+export function busy(t) { const h = hero; return !G.ended && (t - h.actT < T.busyGap || (h.wait && t - h.actT < T.busyWait)); }
 export function heroFocus() { return [hero.p[0], hero.inWater ? WATER_Y : 0.9, hero.p[1]]; }

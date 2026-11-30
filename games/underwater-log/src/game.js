@@ -31,7 +31,7 @@ const logSt = { i: 0, ph: 'rise', t0: 0, r: L.log.r0, rot: 0, nx: 0 };
 // ------------------------------------------------------------------ 建场
 export function build(protos, tex) {
   P = protos; TX = tex;
-  hero = { c: makeChar(P.hero, P.heroTex, { look: { k: 1.18, sat: 1.1 } }), p: [...L.start], vel: [0, 0], heading: Math.PI * 0.8, sway: [0, 0], nx: {}, full: -9, kind: null };
+  hero = { c: makeChar(P.hero, P.heroTex, { look: { k: 1.18, sat: 1.1 } }), p: [...L.start], vel: [0, 0], heading: Math.PI * 0.8, sway: [0, 0], nx: {}, full: -9, kind: null, actT: -9, wait: false };
   hero.c.play('idle'); scene.add(hero.c.obj); hero.c.obj.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   const backY = 0.9;
   // 背上的东西放在身子外面：量过巴斯特蒙皮以后的轮廓（帽兜、毛领、跑起来往后甩的胳膊），腰到头这一段往后最多到 0.38 米，
@@ -311,31 +311,31 @@ function updateHero(t, dt, auto) {
   h.kind = h.goods.n ? h.goods.items[0].type : null;
   // 取木头（还没有送柴传送带的时候）
   if (!G.unlocked.wood && (!h.kind || h.kind === 'log') && dist(h.p, L.padA.c) < L.padA.r + 0.25 && pile.n && t >= (h.nx.pick || 0)) {
-    const it = pile.pop(); h.goods.add(it, 0.32, 1.1); h.nx.pick = t + T.pickDt; play('wood', { vol: 0.4, gap: 0.05 }); first('log', 2002);   // 背木头不设上限
+    const it = pile.pop(); h.goods.add(it, 0.32, 1.1); h.nx.pick = t + T.pickDt; h.actT = t; play('wood', { vol: 0.4, gap: 0.05 }); first('log', 2002);   // 背木头不设上限
   }
   // 添柴
   if (h.kind === 'log' && dist(h.p, L.feed) < 0.95 && t >= (h.nx.feed || 0)) {
-    const it = h.goods.pop(); h.nx.feed = t + T.feedDt;
+    const it = h.goods.pop(); h.nx.feed = t + T.feedDt; h.actT = t;
     it.goto(() => [...L.oven.mouth, Math.PI / 2], 0.3, 0.8, (x) => { x.kill(); oven.fuel++; oven.flare = G.t; play('wood', { vol: 0.3, gap: 0.06, rate: 0.85 }); });
   }
   // 拿熟肉
   if ((!h.kind || h.kind === 'cooked') && inRect(h.p, [L.tray.c[0] - L.tray.size[0] / 2, L.tray.c[0] + L.tray.size[0] / 2, L.tray.c[1] - L.tray.size[1] / 2, L.tray.c[1] + L.tray.size[1] / 2], 0.15) && tray.n && t >= (h.nx.tray || 0)) {
     const top = tray.items[tray.n - 1];
-    if (!top.fly) { tray.pop(); h.goods.add(top, 0.3, 1.0); h.nx.tray = t + T.pickDt; play('drop', { vol: 0.45, gap: 0.05 }); first('meat', 2004); }
+    if (!top.fly) { tray.pop(); h.goods.add(top, 0.3, 1.0); h.nx.tray = t + T.pickDt; h.actT = t; play('drop', { vol: 0.45, gap: 0.05 }); first('meat', 2004); }
   }
   // 上柜台、收钱
   for (let ci = 0; ci < 2; ci++) {
     if (ci === 1 && !G.unlocked.c2) continue;
     const s = L.serve[ci];
     if (h.kind === 'cooked' && dist(h.p, s) < 1.0 && t >= (h.nx.serve || 0) && counterSt[ci].n < 9) {
-      const it = h.goods.pop(); counterSt[ci].add(it, 0.3, 0.9, () => play('drop', { vol: 0.3, gap: 0.06 })); h.nx.serve = t + T.serveDt;
+      const it = h.goods.pop(); counterSt[ci].add(it, 0.3, 0.9, () => play('drop', { vol: 0.3, gap: 0.06 })); h.nx.serve = t + T.serveDt; h.actT = t;
     }
   }
   for (let ci = 0; ci < 2; ci++) {
     const s = L.serve[ci];
     if (Math.abs(h.p[0] - s[0]) < 2.3 && h.p[1] < -3.2 && t >= (h.nx.cash || 0)) {
       const j = ground[ci].findIndex((b) => b.landed); if (j < 0) continue;
-      const b = ground[ci].splice(j, 1)[0]; hero.cash.add(b, 0.3, 1.2); h.nx.cash = t + T.cashDt; play('coin', { vol: 0.4, gap: 0.03 });
+      const b = ground[ci].splice(j, 1)[0]; hero.cash.add(b, 0.3, 1.2); h.nx.cash = t + T.cashDt; h.actT = t; play('coin', { vol: 0.4, gap: 0.03 });
     }
   }
   // 付钱
@@ -344,12 +344,17 @@ function updateHero(t, dt, auto) {
     if (!tl.visible || tl.done) continue;
     const on = dist(h.p, tl.c) < 0.78; tl.on = on && h.cash.n > 0;
     if (on && !G.ended && h.cash.n && t >= (h.nx.pay || 0) && tl.left > 0) {
-      const it = h.cash.pop(); tl.left -= 1; h.nx.pay = t + T.payDt;
+      const it = h.cash.pop(); tl.left -= 1; h.nx.pay = t + T.payDt; h.actT = t;
       it.goto(() => [tl.c[0], 0.08, tl.c[1], 0], 0.3, 1.0, (x) => { x.kill(); });
       play('pay', { vol: 0.45, gap: 0.035 });
       if (tl.left <= 0) unlock(id, t);
     }
   }
+  // 站在功能区里、东西还在来（研磨机在出木头、烤炉在烤、柜台满了等顾客拿、钞票还在往地上落）：等货也算在干活，main.js 不把这段当成停手
+  const atTray = inRect(h.p, [L.tray.c[0] - L.tray.size[0] / 2, L.tray.c[0] + L.tray.size[0] / 2, L.tray.c[1] - L.tray.size[1] / 2, L.tray.c[1] + L.tray.size[1] / 2], 0.15);
+  h.wait = !G.ended && ((!G.unlocked.wood && (!h.kind || h.kind === 'log') && dist(h.p, L.padA.c) < L.padA.r + 0.25)
+    || ((!h.kind || h.kind === 'cooked') && atTray && (tray.n > 0 || oven.busy || oven.fuel > 0))
+    || [0, 1].some((ci) => (ci === 0 || G.unlocked.c2) && ((h.kind === 'cooked' && dist(h.p, L.serve[ci]) < 1.0) || (Math.abs(h.p[0] - L.serve[ci][0]) < 2.3 && h.p[1] < -3.2 && ground[ci].length > 0))));
 }
 function first(k, code) { if (!G.first[k]) { G.first[k] = G.t; report(code); } }
 
@@ -453,4 +458,6 @@ export function update(t, dt, auto) {
   for (let i = emo.length - 1; i >= 0; i--) if (t > emo[i].t0 + emo[i].dur) emo.splice(i, 1);
 }
 export const state = () => ({ hero, front, crowd, tiles, pile, tray, oven, ground, counterSt, belts, logSt });
+// 玩家站在功能区干活（刚拿 / 放 / 付过东西，或者在等货）：main.js 拿它推迟「停手 2.5 秒自动玩」。等货最多算 T.busyWait 秒，站着不动等不来就照常接手
+export function busy(t) { const h = hero; return !G.ended && (t - h.actT < T.busyGap || (h.wait && t - h.actT < T.busyWait)); }
 export function heroFocus() { return [hero.p[0], 0.9, hero.p[1]]; }

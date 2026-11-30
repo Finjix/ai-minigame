@@ -3,14 +3,15 @@
 // 用法：node tools/flowcheck.mjs <游戏名> [--speed=3] [--hold] [--shots=<目录>] [--q=网址参数]
 //   --hold：一直按住屏幕（每 0.1 秒设一次 __dbg.flow.touching），不让通关，测 60 秒中间页、115 秒强制结束、120 秒跳转
 //   --hold=<秒>：只按到这个游戏时间就松手（拖慢进度，让自动玩时弹中间页：看回来以后是不是接着自动玩）
+//   --tap=<秒>：到这个游戏时间按 0.2 秒再松手（主角原地不动）；打印松手后多久恢复自动玩——主角站在功能区干活 / 等货时应该比 2.5 秒长
 //   --shots：结束后 1 秒、4 秒各截一张（看结束页有没有一直显示到跳转）
-// 结束时检查：自动玩开始在 2.5 秒；时长打点 8 条；跳转在结束后 5 秒；跳转前没有其他跳转（download: 渠道名）。不对就退出码 1。
+// 结束时检查：自动玩开始在 1.5 秒（T.start）；时长打点 8 条；跳转在结束后 5 秒；跳转前没有其他跳转（download: 渠道名）。不对就退出码 1。
 import fs from 'node:fs';
 const { default: puppeteer } = await import('puppeteer-core');
 const [game, ...rest] = process.argv.slice(2);
 if (!game) { console.error('用法：node tools/flowcheck.mjs <游戏名> [--speed=3] [--hold] [--shots=<目录>] [--q=网址参数]'); process.exit(1); }
 const opt = Object.fromEntries(rest.map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v ?? true]; }));
-const speed = +(opt.speed || 3), hold = opt.hold === true ? 1e9 : +(opt.hold || 0), shots = opt.shots || null;
+const speed = +(opt.speed || 3), tap = +(opt.tap || 0), hold = opt.hold === true ? 1e9 : +(opt.hold || 0), shots = opt.shots || null;
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true, protocolTimeout: 1800000,
   args: ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'], defaultViewport: { width: 405, height: 720, deviceScaleFactor: 2 } });
 const page = await browser.newPage();
@@ -25,7 +26,8 @@ page.on('console', (m) => {
 });
 await page.goto(`http://127.0.0.1:${process.env.PORT || 8770}/games/${game}/index.html?raf=timer&speed=${speed}${opt.q ? '&' + opt.q : ''}`, { waitUntil: 'load' });
 await page.evaluate(`(async () => { while (!(window.__dbg && __dbg.st().ready)) await new Promise((k) => setTimeout(k, 50)); })()`);
-if (hold) await page.evaluate(`const iv = setInterval(() => { const f = __dbg.flow; if (__dbg.st().gameT >= ${hold}) { f.touching = false; f.lastTouch = __dbg.st().gameT; clearInterval(iv); return; } if (!f.ended && !(__dbg.mid() && __dbg.mid().on)) f.touching = true; }, 100)`);
+if (hold) await page.evaluate(`const iv = setInterval(() => { const f = __dbg.flow; if (__dbg.st().gameT >= ${hold}) { f.touching = false; f.lastTouch = f.relT = __dbg.st().gameT; clearInterval(iv); return; } if (!f.ended && !(__dbg.mid() && __dbg.mid().on)) { f.touching = true; if (f.firstTouch === Infinity) f.firstTouch = __dbg.st().gameT; } }, 100)`);
+if (tap) await page.evaluate(`(async () => { const d = __dbg, f = d.flow, w = (ms) => new Promise((k) => setTimeout(k, ms)); while (d.st().gameT < ${tap}) await w(10); const t0 = d.st().gameT; if (f.firstTouch === Infinity) f.firstTouch = t0; while (d.st().gameT < t0 + 0.2) { f.touching = true; await w(10); } f.touching = false; f.lastTouch = f.relT = d.st().gameT; const b0 = d.GM.busy(f.lastTouch); console.log('[flow] tap release t=' + f.lastTouch.toFixed(2) + ' busy=' + b0); })()`);
 if (shots) {
   fs.mkdirSync(shots, { recursive: true });
   page.evaluate(`(async () => {
@@ -45,7 +47,9 @@ const jumpI = logs.findIndex((x) => /download: auto/.test(x)), early = logs.find
 const marks = logs.slice(0, jumpI + 1).filter((x) => /\[flow\] time/.test(x)).length, wantMarks = [30, 60, 70, 80, 90, 100, 110, 120].filter((s) => s <= jumpT + 0.05).length;
 const midOpen = num(/\[flow\] mid open/), unlocks = logs.filter((x) => /\[flow\] unlock/.test(x)).map((x) => x.match(/unlock (\w+) t=([\d.]+)/).slice(1).join(' '));
 const bad = [];
-if (!hold && !(Math.abs(autoT - 2.5) < 0.06)) bad.push('自动玩开始 ' + autoT + '（应为 2.5）');
+if (!hold && !(Math.abs(autoT - 1.5) < 0.06)) bad.push('自动玩开始 ' + autoT + '（应为 1.5）');
+const tapRel = num(/tap release/), tapAuto = (() => { const i = logs.findIndex((x) => /tap release/.test(x)); const l = i >= 0 && logs.slice(i).find((x) => /\[flow\] auto/.test(x)); return l ? +l.match(/t=([\d.]+)/)[1] : NaN; })();
+if (tap) { if (tapAuto - tapRel > 8 + 2.5 + 0.1) bad.push("松手后 " + (tapAuto - tapRel).toFixed(2) + " 秒才自动玩（busyMax 8 + 2.5 封顶）"); console.log('松手 ' + tapRel + ' 秒，恢复自动玩 ' + tapAuto + ' 秒（隔 ' + (tapAuto - tapRel).toFixed(2) + ' 秒）'); if (!(tapAuto - tapRel >= 2.45)) bad.push('松手后 ' + (tapAuto - tapRel).toFixed(2) + ' 秒就自动玩（应不少于 2.5）'); }
 if (marks !== wantMarks) bad.push('跳转前时长打点 ' + marks + ' 条（应为 ' + wantMarks + '）');
 if (!(Math.abs(jumpT - endT - 5) < 0.11)) bad.push('跳转 ' + jumpT + ' - 结束 ' + endT + '（应差 5 秒）');
 if (early >= 0 && early < jumpI) bad.push('强制跳转前已经跳转：' + logs[early]);

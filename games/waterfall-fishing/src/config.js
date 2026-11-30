@@ -47,7 +47,10 @@ export const T = {
   need: [2, 4],
   fishN: 130,
   workerCatchDt: 0.2, frameCap: 30, beltDt: 0.32,
-  endAfter: 2.4, cap: 115, idle: 2.5,              // 满 115 秒强制结束（定稿规则）
+  endAfter: 2.4, cap: 115,        // 满 115 秒强制结束（定稿规则）
+  start: 1.5, idle: 2.5,           // 开局等 1.5 秒自动玩；玩家停手 2.5 秒恢复自动玩（定稿规则）
+  busyGap: 0.6, busyWait: 3,       // 站在功能区干活不算停手：刚拿 / 放 / 付过东西 0.6 秒内，或者在等货（最多等 3 秒）
+  busyMax: 8,                      // 不过松手后最多这样推 8 秒（钞票一直在落、货一直在来时，站着不动也会接手）
   endJump: 5,                      // 结束页一出来（提前通关或满 115 秒）就倒数 5 秒强制跳转，所以最晚 120 秒
   mid: 60, midDur: 5,              // 满 60 秒暂停弹「立即体验」中间跳转页，倒计时 5 秒没点就回到游戏（shared/playable/midjump.js）
 };
