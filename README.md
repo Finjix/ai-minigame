@@ -12,6 +12,8 @@
 |---|---|---|
 | [`games/waterfall-fishing/`](games/waterfall-fishing/README.md) | 瀑布捞鱼 | 无尽冬日写实试玩：下塘捞鱼 → 加工 → 卖货 → 升级，改编自 `20261027_Township换皮_V17写实` |
 | [`games/underwater-log/`](games/underwater-log/README.md) | 水下巨木 | 无尽冬日写实试玩：研磨机磨巨木 → 背木头添柴 → 烤肉 → 卖给顾客变钞票 → 传送带、第二个柜台、研磨机升级，改编自 `水下巨木_写实投影版工程_V20` |
+| [`games/waterfall-fishing-sushi/`](games/waterfall-fishing-sushi/README.md) | 瀑布捞鱼 · 寿司版 | 瀑布捞鱼换皮：画面换成 `V17寿司版_工程包_1111` 的卡通版，玩法、代码照搬 |
+| [`games/underwater-log-q/`](games/underwater-log-q/README.md) | 水下巨木 · Q 版 | 水下巨木换皮：画面换成 `水下巨木_Q版工程_V21` 的卡通版，玩法、代码照搬 |
 
 ## 目录约定
 

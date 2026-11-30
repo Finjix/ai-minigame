@@ -4,12 +4,12 @@
 
 1. [docs/video-to-minigame.md](docs/video-to-minigame.md)：制作流程和标准（输入、步骤、验证）。
 2. [docs/lessons.md](docs/lessons.md)：踩过的坑、用户会盯着看的细节、改进待办。
-3. 离要做的游戏最像的已有游戏的 README（[瀑布捞鱼](games/waterfall-fishing/README.md)、[水下巨木](games/underwater-log/README.md)），能复用的代码直接从那里拿；试玩外壳共用 `shared/playable/`。
+3. 离要做的游戏最像的已有游戏的 README（[瀑布捞鱼](games/waterfall-fishing/README.md)、[水下巨木](games/underwater-log/README.md)），能复用的代码直接从那里拿；试玩外壳共用 `shared/playable/`。用户说是某个游戏的「换皮」时，照流程文档末尾「换皮」一节做（例子：[瀑布捞鱼 · 寿司版](games/waterfall-fishing-sushi/README.md)、[水下巨木 · Q 版](games/underwater-log-q/README.md)）。
 
 ## 定稿规则（用户已经确认，所有游戏都要遵守）
 
 - 技术栈：微信原生小游戏 + Three.js，esbuild 打成一个 IIFE；在微信开发者工具里验证。
-- 画面：成片是写实的，小游戏也必须写实；美术资源用源工程的，做小游戏优化，不另外画。
+- 画面：小游戏和成片一个画风（成片是写实的就写实，换皮工程是卡通的就卡通）；美术资源用源工程的，做小游戏优化，不另外画。
 - **已有成品的资产和代码直接复用，减少工作量**：试玩外壳（`shared/playable/`）、logo、音效合集、结束音、加载页、地块 / 圆圈 / 箭头路、底图渲染、物品和栈、人群烘姿势帧、烘焙和压缩脚本、同一个源工程或同一套模型（巴斯特、Q 版顾客……）的处理结果。新游戏只做成品里没有的东西。
 - **成品就是试玩外壳的唯一标准**：外壳的样子、引导、自动玩、强制结束、埋点全照 `shared/playable/` 和已交付的游戏，不看仓库外的任何试玩（用户点名让参考某个示例的那一项除外，只照那一项做）。成品里没有的新东西照下面的规则自己做，做完放进 `shared/playable/`。外壳统一遵守（数值都在各游戏 `config.js` 的 `T` 里）：
   - **不要「我来操作！」按钮。「立即体验」在左上 logo 下和结束页都显示，微信里也显示。**
