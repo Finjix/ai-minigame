@@ -127,6 +127,24 @@ function depMat(k, inst) {
 }
 let rtDep = null;
 function readRT(rt, w, h) { const buf = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf); return buf; }
+// 寿司版水系（watersys.js，V13）的流速存在 aFlow 里，单位是沿河坐标 aSW =（沿程 s、横向 w）每秒；这里按每个三角形的
+// 「世界坐标对 (s, w) 的偏导」换算成世界速度 aFlowW（流向图要的），顶点上取周围三角形的平均
+function ensureFlowW(geo) {
+  if (geo.attributes.aFlowW || !geo.attributes.aFlow || !geo.attributes.aSW) return;
+  const P = geo.attributes.position, S = geo.attributes.aSW, F = geo.attributes.aFlow, n = P.count, out = new Float32Array(n * 3), cnt = new Float32Array(n);
+  const ix = geo.index ? geo.index.array : Array.from({ length: n }, (_, i) => i);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < ix.length; t += 3) {
+    const i0 = ix[t], i1 = ix[t + 1], i2 = ix[t + 2];
+    a.fromBufferAttribute(P, i0); b.fromBufferAttribute(P, i1).sub(a); c.fromBufferAttribute(P, i2).sub(a);
+    const s1 = S.getX(i1) - S.getX(i0), w1 = S.getY(i1) - S.getY(i0), s2 = S.getX(i2) - S.getX(i0), w2 = S.getY(i2) - S.getY(i0), det = s1 * w2 - s2 * w1;
+    if (Math.abs(det) < 1e-9) continue;
+    const Ps = b.clone().multiplyScalar(w2).addScaledVector(c, -w1).divideScalar(det), Pw = c.clone().multiplyScalar(s1).addScaledVector(b, -s2).divideScalar(det);
+    for (const i of [i0, i1, i2]) { const v = Ps.clone().multiplyScalar(F.getX(i)).addScaledVector(Pw, F.getY(i)); out[i * 3] += v.x; out[i * 3 + 1] += v.y; out[i * 3 + 2] += v.z; cnt[i]++; }
+  }
+  for (let i = 0; i < n; i++) if (cnt[i]) for (let k = 0; k < 3; k++) out[i * 3 + k] /= cnt[i];
+  geo.setAttribute('aFlowW', new THREE.BufferAttribute(out, 3));
+}
 export function renderAux(mode, x, y, w, h) {   // mode 'dep' | 'flow'
   if (!rtDep) rtDep = new THREE.WebGLRenderTarget(1080, 1920, { type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
   setCam(x, y, w, h);
@@ -138,6 +156,7 @@ export function renderAux(mode, x, y, w, h) {   // mode 'dep' | 'flow'
     const wt = o.userData.water === 'river' || o.userData.water === 'pond';
     const m0 = mats(o)[0];
     if (mode === 'flow') {
+      if (wt) ensureFlowW(o.geometry);
       if (wt && o.geometry.attributes.aFlowW) { swaps.push([o, o.material, o.onBeforeRender]); o.material = mFlow; o.onBeforeRender = () => {}; } else { swaps.push([o, null]); o.visible = false; }
       continue;
     }
