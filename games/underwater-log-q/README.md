@@ -14,7 +14,7 @@
 | 加载页封面 `ui/cover.jpg` | 写实成片 | Q 版成片第 12 秒的帧，糊化 |
 | 声音 | 共用音效 + V20 配乐 A | 照搬（量过：和 Q 版 V21 配乐 A 是同一首，相关 0.99） |
 
-试玩 AppID 还没建（`project.config.json` 现在是测试号 `wx75786dc63b21f1bc`），上传前照 [tryplay-upload.md](../../docs/tryplay-upload.md) 建 `BJ-试玩06水下巨木-Q版`。
+试玩 AppID `wx739dec16ebc28d7a`（2026-12-01 建，开发版本 1.0.0），重传照 [tryplay-upload.md](../../docs/tryplay-upload.md)。
 
 以下是写实版 README 的内容，玩法、数值、开发命令都一样（命令里的游戏名换成 `underwater-log-q`）。
 

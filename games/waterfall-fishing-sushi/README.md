@@ -13,7 +13,7 @@
 | 加载页封面 `ui/cover.jpg` | 写实成片 | 寿司版成片第 9 秒的帧，糊化 |
 | 声音 | 共用音效 + 写实版配乐 | 音效、结束音照搬；配乐换成寿司版成片的 `music_D` 前 27.1 秒（降 5.1 dB 和写实版一样响，最后 1 秒淡出，`audio.json` 的 `loop` 改成 0.05–26.6） |
 
-游戏里的人物是 Lambert 光照，没有源工程的卡通分层光和描边（底图里静止的东西有描边）。试玩 AppID 还没建（`project.config.json` 现在是测试号 `wx75786dc63b21f1bc`），上传前照 [tryplay-upload.md](../../docs/tryplay-upload.md) 建 `BJ-试玩05瀑布捞鱼-寿司版`。
+游戏里的人物是 Lambert 光照，没有源工程的卡通分层光和描边（底图里静止的东西有描边）。试玩 AppID `wxbfa4801cafec04ad`（2026-12-01 建，开发版本 1.0.0），重传照 [tryplay-upload.md](../../docs/tryplay-upload.md)。
 
 ### 重新烘焙（寿司版）
 
