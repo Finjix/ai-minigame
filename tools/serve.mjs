@@ -2,6 +2,7 @@
 //   /games/<名字>/*  -> games/<名字>/minigame/*   浏览器里跑小游戏（minigame/index.html）
 //   /web/bake_*      -> games/$BAKE_GAME/tools/bake/*   烘焙页放在源工程 web 目录「里面」，它的相对路径才对
 //   POST /_save?p=x  -> build/$BAKE_GAME/bake/x  烘焙页把产物写到这里
+//   /repo/node_modules/* -> 仓库的 node_modules（源工程没带的 three 扩展）
 //   其他             -> 源工程根目录（$TW_ROOT，只读）
 // 环境变量：BAKE_GAME（默认 waterfall-fishing）、TW_ROOT（该游戏的源工程目录）、PORT
 import http from 'node:http';
@@ -21,6 +22,7 @@ function resolve(u) {
   if (g) return path.join(ROOT, 'games', g[1], 'minigame', g[2]);
   if (u.startsWith('/web/bake_')) return path.join(ROOT, 'games', BAKE_GAME, 'tools', 'bake', u.slice('/web/'.length));
   if (u.startsWith('/build/')) return path.join(ROOT, 'build', u.slice('/build/'.length));
+  if (u.startsWith('/repo/node_modules/')) return path.join(ROOT, u.slice('/repo/'.length));   // 烘焙页借仓库里的 three 扩展（GLTFExporter 等，源工程只带了用到的几个文件）
   return path.join(SRC, u);
 }
 

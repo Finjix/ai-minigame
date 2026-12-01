@@ -14,6 +14,7 @@
 | [`games/underwater-log/`](games/underwater-log/README.md) | 水下巨木 | 无尽冬日写实试玩：研磨机磨巨木 → 背木头添柴 → 烤肉 → 卖给顾客变钞票 → 传送带、第二个柜台、研磨机升级，改编自 `水下巨木_写实投影版工程_V20` |
 | [`games/waterfall-fishing-sushi/`](games/waterfall-fishing-sushi/README.md) | 瀑布捞鱼 · 寿司版 | 瀑布捞鱼换皮：画面换成 `V17寿司版_工程包_1111` 的卡通版，玩法、代码照搬 |
 | [`games/underwater-log-q/`](games/underwater-log-q/README.md) | 水下巨木 · Q 版 | 水下巨木换皮：画面换成 `水下巨木_Q版工程_V21` 的卡通版，玩法、代码照搬 |
+| [`games/icefish-tanghulu/`](games/icefish-tanghulu/README.md) | 瀑布捕鱼 · 糖葫芦版 | 卡通试玩：河里转锤砸冰取糖葫芦 → 熬糖插草把子 → 卖给排队的人群 → 升锤子、建坝，改编自 `GOF3D9435_瀑布捕鱼_工程包_1130`（新玩法，不是瀑布捞鱼的换皮） |
 
 ## 目录约定
 
@@ -26,7 +27,7 @@
 | `tools/build.mjs` | 共用打包：`node tools/build.mjs [名字…] [--dev] [--dbg]`，不写名字打包全部；`--dbg` 让微信里也显示状态浮层 |
 | `tools/wxide.mjs` | 微信开发者工具命令行的包装（参数不经过 cmd.exe）：`node tools/wxide.mjs simulator_screenshot --project <绝对路径>` |
 | `tools/html.mjs` | 单文件 HTML：`node tools/html.mjs <名字> [输出.html]`，把 `minigame/` 的 js 和资源（base64）塞进一个文件，双击就能在浏览器里玩；电脑宽屏时居中显示成 9:16 竖框。先正常打包（不要 `--dbg`） |
-| `tools/serve.mjs` | 共用本地服务：`/games/<名字>/…` 浏览器里跑游戏；烘焙页和 `/_save` 用环境变量 `BAKE_GAME`、`TW_ROOT` 指定游戏和源工程 |
+| `tools/serve.mjs` | 共用本地服务：`/games/<名字>/…` 浏览器里跑游戏；烘焙页和 `/_save` 用环境变量 `BAKE_GAME`、`TW_ROOT` 指定游戏和源工程；`/repo/node_modules/…` 让源工程页面借仓库里的 three 扩展（GLTFExporter） |
 | `tools/flowcheck.mjs` | 试玩流程回归（无头 Edge）：`node tools/flowcheck.mjs <名字> [--hold \| --hold=20] [--shots=<目录>]`，跑一局打印解锁时间，检查自动玩、中间页、结束、跳转、时长打点；端口不是 8770 时用 `PORT` 指定 |
 | `tools/shot.mjs` | 无头截图：等到页面里某个状态定格截画布，`--eval` 时打印一段 JS 的结果（量尺寸、数穿模） |
 | `build/<名字>/` | 烘焙中间产物（不进仓库） |
