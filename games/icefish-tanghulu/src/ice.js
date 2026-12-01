@@ -63,7 +63,6 @@ function initHammer(gltf) {
   HAM.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(8 * 3).fill(1), 3);
   scene.add(HAM); outline(HAM, 0.014, 0x15171c);
   // 转起来的白色弧光（源工程 swooshes：锤头扫过的一圈淡白）+ 水面上一圈深色的影
-  const cv = document.createElement ? null : null; void cv;
   ring.mat = new THREE.ShaderMaterial({ uniforms: { uA: { value: 0 }, uT: { value: 0 }, uN: { value: 3 } }, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform float uA, uT, uN; varying vec2 vP;

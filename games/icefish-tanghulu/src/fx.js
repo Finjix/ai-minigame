@@ -42,11 +42,13 @@ export class Tile {
 // 地贴（源工程 decals：交生串的地方、草把子底下、柜台后的绿框）：一张平面贴图，站上去轻轻变亮
 export class Decal {
   constructor(img, pos, size, ro = 2) {
-    const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true;
+    // 图片先画到画布上再当贴图（和地块、界面图集同一条路，真机试玩环境验过）
+    this.cv = createCanvas(img.width, img.height); this.cv.getContext('2d').drawImage(img, 0, 0);
+    const t = new THREE.Texture(this.cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true;
     this.mesh = new THREE.Mesh(flat(size[0], size[1]), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     this.mesh.position.set(pos[0], 0.033, pos[2]); this.mesh.renderOrder = ro; scene.add(this.mesh); this.on = 0;
   }
-  set(img) { this.mesh.material.map.image = img; this.mesh.material.map.needsUpdate = true; }
+  set(img) { if (this.img === img) return; this.img = img; const g = this.cv.getContext('2d'); g.clearRect(0, 0, this.cv.width, this.cv.height); g.drawImage(img, 0, 0, this.cv.width, this.cv.height); this.mesh.material.map.needsUpdate = true; }
   update(dt, active) { this.on += ((active ? 1 : 0) - this.on) * Math.min(1, dt * 10); this.mesh.material.color.setScalar(1 + 0.25 * this.on); }
 }
 
