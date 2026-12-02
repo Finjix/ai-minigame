@@ -22,7 +22,7 @@
 | 水下巨木 `underwater-log` | BJ-试玩04水下巨木 | `wxf9e7f3d2077359a5` | 1.0.5（2026-11-30，开局 1.5 秒、功能区不算停手） |
 | 瀑布捞鱼 · 寿司版 `waterfall-fishing-sushi` | BJ-试玩05瀑布捞鱼-寿司版 | `wxbfa4801cafec04ad` | 1.0.0（2026-12-01，首次上传） |
 | 水下巨木 · Q 版 `underwater-log-q` | BJ-试玩06水下巨木-Q版 | `wx739dec16ebc28d7a` | 1.0.0（2026-12-01，首次上传） |
-| 瀑布捕鱼 · 糖葫芦版 `icefish-tanghulu` | BJ-试玩07瀑布捕鱼-糖葫芦版 | `wxf96d9d00c0d4b4ae` | 1.0.2（2026-12-02，背满继续砸、召唤帮手、建坝 1000；试玩包 `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfoTDLbtL_lXsth-1xr0`） |
+| 瀑布捕鱼 · 糖葫芦版 `icefish-tanghulu` | BJ-试玩07瀑布捕鱼-糖葫芦版 | `wxf96d9d00c0d4b4ae` | 1.0.3（2026-12-02，修手机上冰没裂纹、碎冰特效看不见；试玩包 `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfoTDLbtL_lJETi6rh4c`） |
 
 ## 步骤
 
@@ -54,6 +54,7 @@
   - 1.0.1：加载不出来，画面一直闪纯色。屏幕尺寸取自 `wx.getWindowInfo()`，返回空对象，画布宽高成了 NaN。现在 `sysInfo()` 每个数都判断，依次用 `getWindowInfo`、`getSystemInfoSync`、画布大小，启动时打一行 `[flow] sysinfo`。
   - 1.0.2：水下巨木在 **iOS** 上加载停在 96%，安卓正常；1.0.3 加了「声音最多等 5 秒」以后能进游戏，但没有配乐。原因是 `assets/audio/audio.json` 里有一句 GBK 编码的中文：iOS 试玩环境用 `readFile(…, 'utf8')` 读不是合法 UTF-8 的文件时，`success`、`fail` 都不回调，声音整个没加载（进度条不算声音，所以停在 96%）。安卓和浏览器都能读。现在包里的 JSON 一律 UTF-8，`node tools/build.mjs` 打包时检查，不合法就报错。声音最多等 5 秒的上限留着（`shared/playable/audio.js`）。（当时先怀疑配乐是 32 kHz，也一起改成了 44.1 kHz，但这不是原因。）iOS 和安卓**两边都要扫，还要听有没有声音**（官方文档也要求双端都验证才能上传）。
   - 糖葫芦版 1.0.0：手机一扫码就提示「试玩结束」。源码里一句没用的 `document.createElement`：开发者工具模拟器里有 `document` / `window`，真机没有，建场抛错，外壳按加载失败调 `autoJump` 把试玩交还平台。现在 `tools/build.mjs` 打包时查源码里直接用 `document.` / `window.` 的行；上传前用 `node tools/build.mjs <名字> --nodom` 打一个把 `document`、`window` 遮掉的包，在开发者工具里看能不能起来（1.0.0 的包这样一跑就复现了），看完重新正常打包。
+  - 糖葫芦版 1.0.2：手机上冰挨锤不出裂纹、碎冰的白烟水花看不见（开发者工具里都正常）。真机解图片 / 画布时把 RGB 预乘了透明度：`ice.png` 把裂纹存在 B 通道、白边存在 A 通道，96% 的像素 A = 0，裂纹跟着成了 0；白色半透明的特效图上屏成了透明度的平方。在浏览器里把 `ice.png` 换成预乘过的版本就复现了。**贴图里的数据不能放在透明通道里**（拆成 RGB 图 + 一张灰度图，`icefish-tanghulu/tools/icetex.py`）；只有透明度的特效图直接按像素算成 `DataTexture`（`fx.js` 的 `alphaTex`），不经过画布。1.0.3 修。
   - 所以：`wx` 接口一律走 `platform.js` 的 `wxGet`（不在或报错就返回 null），**用到的返回值都要判断**，优先用上面列表里的接口。不在列表里的接口只能当可有可无的东西用（`onShow`、`vibrateShort`、`getMenuButtonBoundingClientRect`、`onError`）。
   - 开发者工具模拟器测不出这类问题。交付前用 `qr` 让用户真机扫一次。还拉不起来就打 `--dbg` 包上传：`--dbg` 包会调 `wx.setEnableDebug` 打开试玩的 vConsole（试玩不能真机调试），让用户截 vConsole 里的报错。
 - 浏览器窗格在这台机器上没开，平台网页用无头 Edge 操作（`--headless=new --remote-debugging-port=9333`，脚本里已经写好）。配置目录里同步进来的 Edge 扩展（AdGuard、Tampermonkey）会开欢迎页，所以加了 `--disable-extensions`。

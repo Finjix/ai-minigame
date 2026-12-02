@@ -57,7 +57,7 @@ async function boot() {
   tex.decal = {};
   await Promise.all([
     T_('col', 'assets/env/color.jpg', { srgb: false, repeat: false }), T_('dep', 'assets/env/depth.png', { srgb: false, repeat: false }),
-    T_('hero', 'assets/tex/hero.jpg'), T_('ice', 'assets/tex/ice.png', { srgb: false, repeat: true }),
+    T_('hero', 'assets/tex/hero.jpg'), T_('ice', 'assets/tex/ice.png', { srgb: false, repeat: true }), T_('iceA', 'assets/tex/ice_a.png', { srgb: false, repeat: true }),
     LD.json('assets/tex/decals.json').then((x) => { tex.decals = x; }),
     ...DEC.map((k) => loadImage('assets/tex/decal_' + k + '.png').then((im) => { tex.decal[k] = im; })),
     M_('hero', 'assets/models/hero.glb'), M_('cust', 'assets/models/cust.glb'), M_('crowd', 'assets/models/crowd.glb'),

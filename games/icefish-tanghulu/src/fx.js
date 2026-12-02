@@ -172,10 +172,20 @@ export function updatePath(t, dt, pts, yOf, show) {
 }
 
 // ------------------------------------------------------------------ 解锁闪光、白烟、水花（广告牌：永远朝镜头）
-const glowT = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 62); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,240,0.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
-const puffT = canvasTex(128, 128, (g) => { for (let i = 0; i < 7; i++) { const x = 64 + Math.cos(i * 0.9) * 22, y = 64 + Math.sin(i * 1.7) * 18, r = 26 + (i % 3) * 6; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } });
-const splashT = canvasTex(128, 128, (g) => { g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 9; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.stroke(); g.lineWidth = 4; g.beginPath(); g.arc(64, 64, 38, 0, 7); g.stroke(); });
-const pillarT = canvasTex(64, 256, (g) => { const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.6, 'rgba(255,250,220,0.7)'); gr.addColorStop(1, 'rgba(255,255,255,0.95)'); g.fillStyle = gr; const h = g.createLinearGradient(0, 0, 64, 0); g.fillRect(0, 0, 64, 256); g.globalCompositeOperation = 'destination-in'; h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(0.5, 'rgba(0,0,0,1)'); h.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = h; g.fillRect(0, 0, 64, 256); });
+// 这几张特效图只有透明度（颜色是白的）：直接按像素算成 DataTexture，不经过画布。真机试玩环境会把画布 / 图片的 RGB 预乘透明度，
+// 白色带透明的图上屏就成了透明度的平方，白烟、水花几乎看不见（2026-12-02 用户：手机上敲冰的粒子特效没了）
+function alphaTex(w, h, f) {
+  const d = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = (y * w + x) * 4, a = Math.max(0, Math.min(1, f(x + 0.5, y + 0.5))); d[k] = d[k + 1] = d[k + 2] = 255; d[k + 3] = Math.round(a * 255); }
+  const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
+}
+const ramp = (u, stops) => { for (let i = 1; i < stops.length; i++) if (u <= stops[i][0]) { const [u0, a0] = stops[i - 1], [u1, a1] = stops[i]; return a0 + (a1 - a0) * (u - u0) / (u1 - u0); } return stops[stops.length - 1][1]; };
+const ringA = (r, R, w) => Math.max(0, 1 - Math.abs(r - R) / (w / 2)) ** 0.6;
+const glowT = alphaTex(128, 128, (x, y) => ramp(Math.hypot(x - 64, y - 64) / 62, [[0, 1], [0.35, 0.6], [1, 0]]));
+const PUFF = [...Array(7)].map((_, i) => [64 + Math.cos(i * 0.9) * 22, 64 + Math.sin(i * 1.7) * 18, 26 + (i % 3) * 6]);
+const puffT = alphaTex(128, 128, (x, y) => { let a = 0; for (const [cx, cy, r] of PUFF) { const b = 0.85 * Math.max(0, 1 - Math.hypot(x - cx, y - cy) / r); a = a + b * (1 - a); } return a; });   // 7 团叠起来（source-over）
+const splashT = alphaTex(128, 128, (x, y) => { const r = Math.hypot(x - 64, y - 64); return 0.95 * Math.max(ringA(r, 52, 9), ringA(r, 38, 4)); });
+const pillarT = alphaTex(64, 256, (x, y) => ramp(1 - y / 256, [[0, 0], [0.6, 0.7], [1, 0.95]]) * ramp(x / 64, [[0, 0], [0.5, 1], [1, 0]]));
 const fxList = [];
 const bbGeo = new THREE.PlaneGeometry(1, 1), flatGeo = flat(1, 1);   // 共用，特效结束只释放材质
 function addFx(kind, p, t, o = {}) {

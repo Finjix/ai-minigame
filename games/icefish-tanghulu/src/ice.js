@@ -6,12 +6,12 @@ import { scene, camera, outline, toon, smoothNormals, WATER_Y } from './world.js
 import { bakedGeo } from './items.js';
 import { clamp01, smooth, hash, lerp } from '../../../shared/playable/util.js';
 
-let ICE_GEO = null, ICE_TEX = null;
+let ICE_GEO = null, ICE_TEX = null, ICE_A = null;
 const ICE_VS = `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
 void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * mv; }`;
-const ICE_FS = `uniform sampler2D tIce; uniform float uHit, uCrack, uA; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+const ICE_FS = `uniform sampler2D tIce, tIceA; uniform float uHit, uCrack, uA; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
 void main(){
-  vec4 t = texture2D(tIce, vUv);
+  vec4 t = vec4(texture2D(tIce, vUv).rgb, texture2D(tIceA, vUv).r);   // 白边单独一张灰度图：真机会把透明通道预乘进 RGB，数据不能放在 A 里（tools/icetex.py）
   float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);
   vec3 c = mix(vec3(0.66, 0.84, 1.0), vec3(0.93, 0.97, 1.0), clamp(t.r * 0.55 + fr * 0.6, 0.0, 1.0));
   float ck = t.b * uCrack;
@@ -26,12 +26,13 @@ export function initIce(models, tex) {
   g.computeBoundingBox(); const bb = g.boundingBox, c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
   g.translate(-c.x, -c.y, -c.z); g.scale(1 / sz.y, 1 / sz.y, 1 / sz.y); g.computeBoundingSphere();   // 单位冰块（±0.5），和源工程 UEI_GEO 一样
   ICE_GEO = g; ICE_TEX = tex.ice; ICE_TEX.flipY = false; ICE_TEX.wrapS = ICE_TEX.wrapT = THREE.RepeatWrapping; ICE_TEX.colorSpace = THREE.NoColorSpace; ICE_TEX.needsUpdate = true;
+  ICE_A = tex.iceA; ICE_A.flipY = false; ICE_A.wrapS = ICE_A.wrapT = THREE.RepeatWrapping; ICE_A.colorSpace = THREE.NoColorSpace; ICE_A.needsUpdate = true;
   initHammer(models.hammer);
   initShards();
 }
 // 一块冰：两层（先背面再正面，半透明不写深度），里面的串是 items 里的普通物品，贴着冰心走
 export function makeIce(size) {
-  const u = { tIce: { value: ICE_TEX }, uHit: { value: 0 }, uCrack: { value: 0 }, uA: { value: 1 } };
+  const u = { tIce: { value: ICE_TEX }, tIceA: { value: ICE_A }, uHit: { value: 0 }, uCrack: { value: 0 }, uA: { value: 1 } };
   const back = new THREE.Mesh(ICE_GEO, new THREE.ShaderMaterial({ vertexShader: ICE_VS, fragmentShader: ICE_FS, uniforms: u, transparent: true, depthWrite: false, side: THREE.BackSide }));
   const front = new THREE.Mesh(ICE_GEO, new THREE.ShaderMaterial({ vertexShader: ICE_VS, fragmentShader: ICE_FS, uniforms: u, transparent: true, depthWrite: false, side: THREE.FrontSide }));
   back.renderOrder = 5; front.renderOrder = 6;
