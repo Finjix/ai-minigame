@@ -11,7 +11,7 @@ import { L, T, ORDER, WATER_Y, CHAR_YAW } from './config.js';
 import { scene, camera } from './world.js';
 import { Item, Stack, items, updateItems, SIZE } from './items.js';
 import { makeChar } from './chars.js';
-import { makeIce, killIce, drawHammers, beginHammers, endHammers, hammerDir, burstIce, updateShards, makeDamPost } from './ice.js';
+import { makeIce, killIce, orderIce, drawHammers, beginHammers, endHammers, hammerDir, burstIce, updateShards, makeDamPost } from './ice.js';
 import { buildCrowd, updateCrowd, crowdAct, crowd } from './crowd.js';
 import { Tile, Decal, Zone, flash, puff, splash, updateFx, updateTarget, updatePath, iconTex } from './fx.js';
 import { play } from '../../../shared/playable/audio.js';
@@ -89,7 +89,7 @@ function spawnIce(z, t, x0 = null) {
   const o = { g: makeIce(s), p: [x, z], s, hp: giant ? T.giantHp : T.iceHp, max: giant ? T.giantHp : T.iceHp, giant, ry: hash(n * 2.9) * 6.28, items: [], hitT: -9, fall: -1, stop: false, born: t, bob: hash(n) * 6 };
   const k = giant ? 6 : 2;
   for (let j = 0; j < k; j++) {
-    const it = new Item('raw', [x, 0.3, z], { scale: giant ? 1.25 : 0.95 });
+    const it = new Item('rawIce', [x, 0.3, z], { scale: giant ? 1.25 : 0.95 });   // 冰里的串单独一池：透过冰是扭的（items.js wobble）
     const oy = giant ? (j - 2) * 0.2 : (j - (k - 1) / 2) * 0.22, a = (giant ? 0.5 : 0.35) + j * 0.5;
     it.stick(() => [o.p[0], o.y + oy, o.p[1], o.ry + a, 0, 0.25]); o.items.push(it);
   }
@@ -143,7 +143,7 @@ function updateIce(t, dt) {
 function place(o, t) {
   const g = o.g, k = (t - o.hitT) / 0.25, u = g.userData.u;
   const wob = k >= 0 && k < 1 ? Math.sin(k * Math.PI * 3) * (1 - k) * 0.06 : 0;
-  g.position.set(o.p[0], o.y, o.p[1]); g.rotation.y = o.ry; g.scale.setScalar(o.s * (1 - wob * 0.5));
+  g.position.set(o.p[0], o.y, o.p[1]); g.rotation.y = o.ry; g.scale.setScalar(o.s * (1 - wob * 0.5)); orderIce(g);
   u.uHit.value = k >= 0 && k < 1 ? (1 - k) * 0.85 : 0; u.uCrack.value = 1 - o.hp / o.max;
 }
 function removeIce(o) { const i = ice.indexOf(o); if (i >= 0) ice.splice(i, 1); killIce(o.g); for (const it of o.items) if (it.alive && !it.fly) it.kill(); }
@@ -152,6 +152,7 @@ function breakIce(o, t, e = hero) {
   const v = e === hero ? 1 : 0.55;
   burstIce([o.p[0], o.y, o.p[1]], o.s, t); puff([o.p[0], o.y + 0.2, o.p[1]], t, o.s * 1.1); splash(o.p, t, o.s * 1.6);
   play('crack', { vol: (o.giant ? 0.9 : 0.6) * v, gap: 0.05 }); play('ding', { vol: 0.5 * v, gap: 0.08, rate: 1 + Math.min(4, e === hero ? hero.raw.n : 2) * 0.06 });
+  for (const it of o.items) it.type = 'raw';   // 出了冰就不扭了
   if (e === hero) { const cap = heroCap(); for (const it of o.items) { if (hero.raw.n < cap.raw) hero.raw.add(it, 0.42, 1.6); else it.kill(); } }
   else for (const it of o.items) { if (pile.n < T.pileCap) pile.add(it, 0.8, 2.6); else it.kill(); }
   o.items = []; removeIce(o);

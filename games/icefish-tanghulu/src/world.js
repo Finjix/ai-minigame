@@ -135,6 +135,7 @@ void main(){
 }`;
 export let envMat, envMesh;
 export const shadow = { rt: null, cam: null, on: true };
+const SH_R = 15;   // 阴影图管焦点周围 ±15 米（原来 ±11：开局主角在营地，镜头上方上游那几块冰在阴影图外，冰底下没影子）
 // 世界速度（米 / 秒）→ 底图 UV 速度（u 朝右、v 朝上，和 tuv 一致）
 function flowUV(v) { const m = meta, R = m.R, Uu = m.U; return new THREE.Vector2((v[0] * R[0] + v[1] * R[1] + v[2] * R[2]) / m.Wm, (v[0] * Uu[0] + v[1] * Uu[1] + v[2] * Uu[2]) / m.Hm); }
 export function initEnv(tex) {
@@ -143,7 +144,7 @@ export function initEnv(tex) {
   dep.colorSpace = THREE.NoColorSpace; dep.generateMipmaps = false; dep.minFilter = dep.magFilter = THREE.NearestFilter; dep.needsUpdate = true;
   shadow.rt = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: true });
   shadow.rt.depthTexture = new THREE.DepthTexture(1024, 1024); shadow.rt.depthTexture.type = THREE.UnsignedIntType;
-  shadow.cam = new THREE.OrthographicCamera(-11, 11, 11, -11, 1, 80);
+  shadow.cam = new THREE.OrthographicCamera(-SH_R, SH_R, SH_R, -SH_R, 1, 80);
   const m = meta, Lk = new THREE.Vector3(...m.L), F = new THREE.Vector3(...m.F);
   envMat = new THREE.ShaderMaterial({
     vertexShader: ENV_VS, fragmentShader: ENV_FS,
@@ -227,19 +228,22 @@ export function outline(mesh, w = 0.012, color = 0x141018, scale = 1) {
 // ------------------------------------------------------------------ 每帧渲染
 const _c = new THREE.Vector3();
 const depthMat = new THREE.MeshDepthMaterial();
+export const shadowOnly = new Set();   // 只在阴影图里画的替身（平时 visible = false）：冰用 12 个三角形的方盒投影，不用 3192 面的冰块网格
 export function render(focus) {
   // 阴影：只画会动的东西（castShadow），太阳方向正交，跟着镜头焦点走（按纹素对齐，影子边不爬）
   if (shadow.on && shadow.rt) {
-    const texel = 22 / 1024;
+    const texel = SH_R * 2 / 1024;
     _c.set(Math.round(focus[0] / texel) * texel, 0, Math.round(focus[1] / texel) * texel);
     shadow.cam.position.copy(_c).addScaledVector(SUN, 40); shadow.cam.lookAt(_c); shadow.cam.updateMatrixWorld(); shadow.cam.updateProjectionMatrix();
     const hidden = [];
     scene.traverseVisible((o) => { if (((o.isMesh || o.isSkinnedMesh || o.isInstancedMesh) && !o.castShadow) || o.isPoints) hidden.push(o); });
     for (const o of hidden) o.visible = false;
+    for (const o of shadowOnly) o.visible = true;
     scene.overrideMaterial = depthMat;
     renderer.setRenderTarget(shadow.rt); renderer.clear(); renderer.render(scene, shadow.cam);
     scene.overrideMaterial = null;
     for (const o of hidden) o.visible = true;
+    for (const o of shadowOnly) o.visible = false;
     renderer.setRenderTarget(null);
     envMat.uniforms.uShVP.value.multiplyMatrices(shadow.cam.projectionMatrix, shadow.cam.matrixWorldInverse);
   }

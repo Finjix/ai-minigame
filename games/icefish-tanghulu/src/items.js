@@ -1,7 +1,7 @@
 // 物品：生糖葫芦串（冰里砸出来的）、蘸好糖的成品串、钞票砖。全部实例化画（带描边壳），每帧按逻辑位置重排矩阵。
 // 每个物品挂在一个「槽」上（背上那摞的第几层、草把子上的插孔、顾客手里……），换槽时沿抛物线飞过去，到了以后贴着槽走。
 import * as THREE from 'three';
-import { scene, toon, outline, smoothNormals } from './world.js';
+import { scene, toon, outline, smoothNormals, U } from './world.js';
 import { createCanvas } from '../../../shared/playable/platform.js';
 import { arc, clamp01, lerp, smooth } from '../../../shared/playable/util.js';
 
@@ -9,16 +9,33 @@ import { arc, clamp01, lerp, smooth } from '../../../shared/playable/util.js';
 export const SIZE = { raw: { thick: 0.2, len: 0.93 }, candy: { thick: 0.17, len: 0.62 }, cash: { h: 0.14 } };
 
 class Pool {
-  constructor(parts, max, { cast = true, line = 0.012 } = {}) {
+  constructor(parts, max, { cast = true, line = 0.012, wob = false } = {}) {
     this.n = 0; this.max = max;
     this.meshes = parts.map(([g, m]) => { const im = new THREE.InstancedMesh(g, m, max); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.castShadow = cast; im.count = 0; scene.add(im); return im; });
     for (let i = 1; i < this.meshes.length; i++) this.meshes[i].instanceMatrix = this.meshes[0].instanceMatrix;
     this.lines = line ? this.meshes.map((m) => outline(m, line, 0x120c0a)) : [];
+    if (wob) { for (const m of this.meshes) m.material = wobble(m.material, true); for (const h of this.lines) h.material = wobble(h.material, false); }
   }
   push(m) { if (this.n < this.max) this.meshes[0].setMatrixAt(this.n++, m); }
   flush() { for (const m of this.meshes) m.count = this.n; for (const m of this.lines) m.count = this.n; this.meshes[0].instanceMatrix.needsUpdate = true; this.n = 0; }
 }
 let pools = {};
+// 冻在冰里的东西透过冰看是扭的、一直在晃（参考片里冰里的鱼）：本体和描边壳在世界空间里按位置和时间一起挪几厘米，本体再偏一点冰的蓝。
+// 不抓屏：冰里的串单独一个实例池（'rawIce'），只多两次 draw call；冰碎了串换回普通的 'raw'（game.js breakIce）
+const WOB = `mvPosition.xyz += vec3(sin(mvPosition.y * 11.0 + mvPosition.z * 6.0 + uWobT * 3.1) + 0.6 * sin(mvPosition.x * 17.0 - uWobT * 4.3),
+  0.4 * sin(mvPosition.x * 9.0 + mvPosition.z * 5.0 + uWobT * 2.7),
+  cos(mvPosition.x * 10.0 + mvPosition.y * 7.0 + uWobT * 2.6) + 0.6 * cos(mvPosition.z * 15.0 + uWobT * 3.9)) * 0.028;`;
+function wobble(base, tint) {
+  const m = base.clone(), prev = base.onBeforeCompile, key = base.customProgramCacheKey ? base.customProgramCacheKey() : '';
+  m.onBeforeCompile = (sh, r) => {
+    if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev(sh, r);
+    sh.uniforms.uWobT = U.uTime;
+    sh.vertexShader = 'uniform float uWobT;\n' + sh.vertexShader.replace('#include <project_vertex>', THREE.ShaderChunk.project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;', WOB + ' mvPosition = modelViewMatrix * mvPosition;'));
+    if (tint) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.72, 0.88, 1.0) + vec3(0.03, 0.07, 0.12), 0.4);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => key + '|wob' + (tint ? 1 : 0);
+  return m;
+}
 // GLB 是量化过的（KHR_mesh_quantization：顶点存成归一化整数，节点上挂反量化矩阵）：转回浮点，把节点矩阵烘进几何（相对 rel）
 const _inv = new THREE.Matrix4(), _mm = new THREE.Matrix4();
 export function bakedGeo(o, rel = null) {
@@ -68,6 +85,7 @@ export function initItems(models) {
   for (const g of [raw, candy, bg]) smoothNormals(g);
   pools = {
     raw: new Pool([[raw, rawMat]], 260, { line: 0.012 }),
+    rawIce: new Pool([[raw, rawMat]], 120, { line: 0.012, wob: true }),   // 冻在冰里的（26 块冰、巨冰 6 根，最多七十来根）
     candy: new Pool([[candy, candyMat]], 360, { line: 0.011 }),
     cash: new Pool([[bg, [EDGE, EDGE, BILL, EDGE, EDGE, EDGE]]], 420, { line: 0.01 }),
   };
