@@ -35,7 +35,7 @@ Image.fromarray(out).save(os.path.join(A, 'env', 'depth.png'), optimize=True)
 meta = json.load(open(os.path.join(B, 'env', 'meta.json'), encoding='utf-8'))
 json.dump(meta, open(os.path.join(A, 'env', 'meta.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
 # 地贴、气泡
-for k, s in (('hammer100', 256), ('hammer500', 256), ('dam700', 256), ('dam700g', 256), ('upglow', 256), ('fish', 256), ('steak', 256), ('deliver', 0), ('deliverOff', 0)):
+for k, s in (('hammer100', 256), ('hammer500', 256), ('helper200', 256), ('dam1000', 256), ('dam1000g', 256), ('upglow', 256), ('fish', 256), ('steak', 256), ('deliver', 0), ('deliverOff', 0)):
     im = Image.open(os.path.join(B, 'props', 'decal_%s.png' % k)).convert('RGBA')
     if s: im = im.resize((s, s), Image.LANCZOS)
     else: im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)

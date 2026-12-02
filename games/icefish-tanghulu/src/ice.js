@@ -59,8 +59,8 @@ function initHammer(gltf) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   smoothNormals(g);
   const m = toon(new THREE.MeshLambertMaterial({ vertexColors: true }), { rim: 0.3, amb: 0.2 });
-  HAM = new THREE.InstancedMesh(g, m, 8); HAM.castShadow = true; HAM.frustumCulled = false; HAM.count = 0;
-  HAM.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(8 * 3).fill(1), 3);
+  HAM = new THREE.InstancedMesh(g, m, HAM_MAX); HAM.castShadow = true; HAM.frustumCulled = false; HAM.count = 0;
+  HAM.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(HAM_MAX * 3).fill(1), 3);
   scene.add(HAM); outline(HAM, 0.014, 0x15171c);
   // 转起来的白色弧光（源工程 swooshes：锤头扫过的一圈淡白）+ 水面上一圈深色的影
   ring.mat = new THREE.ShaderMaterial({ uniforms: { uA: { value: 0 }, uT: { value: 0 }, uN: { value: 3 } }, transparent: true, depthWrite: false,
@@ -75,25 +75,37 @@ void main(){ float r = length(vP), a = atan(vP.y, vP.x);
   if (al < 0.003) discard; gl_FragColor = vec4(c, al);
 #include <colorspace_fragment>
 }` });
-  const rg = new THREE.CircleGeometry(1, 48); rg.rotateX(-Math.PI / 2);
-  ring.mesh = new THREE.Mesh(rg, ring.mat); ring.mesh.renderOrder = 4; ring.mesh.visible = false; scene.add(ring.mesh);
+  RING_G = new THREE.CircleGeometry(1, 48); RING_G.rotateX(-Math.PI / 2);
+  for (let i = 0; i < 3; i++) ringAt(i);   // 主角 + 两个帮手：建场时就建好，别在玩的时候新建
 }
-const ring = { mesh: null, mat: null };
+// 锤环可以有好几副（主角 + 帮手）：每帧 beginHammers()，每副 drawHammers(…)，最后 endHammers()。弧光每副一个网格、材质各一份
+const HAM_MAX = 24; let RING_G = null, hamN = 0, ringN = 0;
+const ring = { mat: null }, rings = [];
+function ringAt(i) {
+  if (!rings[i]) { const m = new THREE.Mesh(RING_G, ring.mat.clone()); m.renderOrder = 4; m.visible = false; scene.add(m); rings[i] = m; }
+  return rings[i];
+}
+export function beginHammers() { hamN = 0; ringN = 0; }
+export function endHammers() {
+  HAM.count = hamN; HAM.instanceMatrix.needsUpdate = true; HAM.instanceColor.needsUpdate = true;
+  if (HAM.userData.lineMesh) HAM.userData.lineMesh.count = hamN;
+  for (let i = ringN; i < rings.length; i++) rings[i].visible = false;
+}
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _c = new THREE.Color();
 // p：中心（世界），n 把，R 半径，ang 整体转角，show 0..1（弹出 / 收起），flash[i] 每把的闪白
 export function drawHammers(p, n, R, ang, show, flash, t) {
-  if (show < 0.01) { HAM.count = 0; if (HAM.userData.lineMesh) HAM.userData.lineMesh.count = 0; ring.mesh.visible = false; return; }
+  if (show < 0.01 || hamN + n > HAM_MAX) return;
   const k = R / 1.17 * (0.3 + 0.7 * show);
   for (let i = 0; i < n; i++) {
     const a = ang + i / n * Math.PI * 2;
     _e.set(0, a, 0); _q.setFromEuler(_e); _p.set(p[0], p[1], p[2]); _s.set(k, k * (0.6 + 0.4 * show), k);
-    _m.compose(_p, _q, _s); HAM.setMatrixAt(i, _m);
-    const f = flash ? flash[i] || 0 : 0; _c.setScalar(1 + 2.2 * f); HAM.setColorAt(i, _c);
+    _m.compose(_p, _q, _s); HAM.setMatrixAt(hamN + i, _m);
+    const f = flash ? flash[i] || 0 : 0; _c.setScalar(1 + 2.2 * f); HAM.setColorAt(hamN + i, _c);
   }
-  HAM.count = n; HAM.instanceMatrix.needsUpdate = true; HAM.instanceColor.needsUpdate = true;
-  if (HAM.userData.lineMesh) HAM.userData.lineMesh.count = n;
-  ring.mesh.visible = true; ring.mesh.position.set(p[0], WATER_Y + 0.05, p[2]); ring.mesh.scale.setScalar(R * 1.25 * show);
-  ring.mat.uniforms.uA.value = show; ring.mat.uniforms.uT.value = -ang / (Math.PI * 2); ring.mat.uniforms.uN.value = n;
+  hamN += n;
+  const rm = ringAt(ringN++), u = rm.material.uniforms;
+  rm.visible = true; rm.position.set(p[0], WATER_Y + 0.05, p[2]); rm.scale.setScalar(R * 1.25 * show);
+  u.uA.value = show; u.uT.value = -ang / (Math.PI * 2); u.uN.value = n;
 }
 // 锤子 i 当前的水平角（Three 的 rotation.y = a 时，局部 +x 指向 (cos a, -sin a)）
 export const hammerDir = (ang, i, n) => { const a = ang + i / n * Math.PI * 2; return [Math.cos(a), -Math.sin(a)]; };

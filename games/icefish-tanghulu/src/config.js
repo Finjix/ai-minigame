@@ -15,10 +15,13 @@ export const L = {
     [-1.32, 1.32, -4.4, -3.2],                // 柜台
     [-1.0, 1.12, -0.42, 1.0],                 // 熬糖锅那张桌子
     [1.66, 2.26, -0.32, 0.32],                // 草把子
+    [-1.72, -1.0, 0.5, 1.2],                  // 帮手砸的生串堆（熬糖锅桌子左边）
   ],
   pot: [0.1, 1.28, 0.15],                     // 锅里糖浆面的中心（x, y, z）
   straw: [1.95, 0.0],                         // 草把子（成品串插在 y 0.42–1.72，半径 0.2）
   drop: [-2.38, 0.04],                        // 交生串的地贴（源工程 decals.fish）
+  pile: [-1.36, 0.85],                        // 帮手砸出来的生串飞到这里摞起来，再一根根飞进锅里（参考片：帮手的鱼摞在岸边加工台旁）
+  helpHome: [[-8.8, -6.8], [-6.6, -3.8]],     // 两个帮手各自守的一段河（找离这里近的冰）；都在上游，河口那段的冰留着漂到坝前
   pick: [1.95, -0.95],                        // 拿成品站的位置（草把子北边）
   deliver: [-1.42, 0.92, -3.65, -2.16],       // 柜台后面的绿框（decals.deliver）
   cash: [1.45, 2.95, -3.75, -2.75],           // 钞票落在这片地上（源工程 BOX.cash，往里收了一点）
@@ -26,8 +29,9 @@ export const L = {
   crowd: { x0: -4.45, x1: 4.6, z0: -12.5, z1: -5.0 },   // 左边界别压到河面（x < -4.7 是水）
   pads: {
     ham1: { c: [-4.14, -1.96], price: 100, decal: 'hammer100' },
+    help: { c: [-4.14, 0.2], price: 200, decal: 'helper200' },     // 召唤帮手：两个帮手下河转锤砸冰
     ham2: { c: [-4.14, -1.96], price: 500, decal: 'hammer500' },
-    dam: { c: [-4.14, 2.35], price: 700, decal: 'dam700' },
+    dam: { c: [-4.14, 2.35], price: 1000, decal: 'dam1000' },       // 建坝（围栏）：买了帮手才出现，700 → 1000
   },
   start: [-2.6, -1.0],
 };
@@ -36,11 +40,12 @@ export const T = {
   walk: 4.2, wade: 3.2, walkCarry: 4.0,
   rawCap: [10, 16, 24], candyCap: [12, 18, 26],
   hammers: [3, 6, 8], ringR: [1.15, 1.3, 1.45], spin: 2.2,   // 锤子把数、半径（米）、每秒几圈
-  iceHp: 3, giantHp: 10, iceSpeed: 0.75, iceN: 16, giantEvery: 6, iceDt: 0.4,
+  iceHp: 3, giantHp: 10, iceSpeed: 0.75, iceN: 20, iceMax: 26, giantEvery: 6, iceDt: 0.3,
   dropDt: 0.07, dipDt: 0.16, pickDt: 0.07, serveDt: 0.07, cashDt: 0.03, payDt: 0.035,
   candyPrice: 25, billVal: 25,
   need: [4, 6],
   strawCap: 40,
+  helpers: 2, helpHam: [3, 3, 5], helpR: 1.15, helpWade: 2.6, helpReach: 2.4, helpRate: 0.5, pileCap: 24, pileDt: 0.12,   // 帮手：几个、各几把锤（跟着锤子升级走，500 那次帮手也 3 → 5 把）、锤环半径、走水速度、只砸离自己那段多远以内的冰、砸得比主角慢多少；生串堆最多摞几根、每隔几秒往锅里飞一根
   endAfter: 2.4, cap: 115,        // 满 115 秒强制结束（定稿规则）
   start: 1.5, idle: 2.5,           // 开局等 1.5 秒自动玩；玩家停手 2.5 秒恢复自动玩（定稿规则）
   busyGap: 0.6, busyWait: 3,       // 站在功能区干活不算停手：刚拿 / 放 / 付过东西 0.6 秒内，或者在等货（最多等 3 秒）
@@ -48,4 +53,4 @@ export const T = {
   endJump: 5,                      // 结束页一出来（提前通关或满 115 秒）就倒数 5 秒强制跳转，所以最晚 120 秒
   mid: 60, midDur: 5,              // 满 60 秒暂停弹「立即体验」中间跳转页，倒计时 5 秒没点就回到游戏（shared/playable/midjump.js）
 };
-export const ORDER = ['ham1', 'ham2', 'dam'];   // 地块出现 / 解锁顺序
+export const ORDER = ['ham1', 'help', 'ham2', 'dam'];   // 地块出现 / 解锁顺序（建坝要先买了帮手才出现）

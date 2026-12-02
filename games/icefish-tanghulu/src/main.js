@@ -53,7 +53,7 @@ async function boot() {
   // 人物、道具贴图按重复采样（原模型的 UV 可能超出 0–1）
   const T_ = (k, p, o = { repeat: true }) => LD.tex(p, o).then((x) => { tex[k] = x; });
   const MD = {}; const M_ = (k, p) => LD.glb(p).then((x) => { MD[k] = x; });
-  const DEC = ['hammer100', 'hammer500', 'dam700', 'dam700g', 'upglow', 'fish', 'steak', 'deliver', 'deliverOff'];
+  const DEC = ['hammer100', 'hammer500', 'helper200', 'dam1000', 'dam1000g', 'upglow', 'fish', 'steak', 'deliver', 'deliverOff'];
   tex.decal = {};
   await Promise.all([
     T_('col', 'assets/env/color.jpg', { srgb: false, repeat: false }), T_('dep', 'assets/env/depth.png', { srgb: false, repeat: false }),

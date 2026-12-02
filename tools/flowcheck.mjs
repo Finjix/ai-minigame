@@ -5,12 +5,13 @@
 //   --hold=<秒>：只按到这个游戏时间就松手（拖慢进度，让自动玩时弹中间页：看回来以后是不是接着自动玩）
 //   --tap=<秒>：到这个游戏时间按 0.2 秒再松手（主角原地不动）；打印松手后多久恢复自动玩——主角站在功能区干活 / 等货时应该比 2.5 秒长
 //   --shots：结束后 1 秒、4 秒各截一张（看结束页有没有一直显示到跳转）
+//   --dump=<秒>：到这个游戏时间打一行主角状态（查自动玩卡住）；配 --q=log=1 看每次换目标的 [tgt] 行
 // 结束时检查：自动玩开始在 1.5 秒（T.start）；时长打点 8 条；跳转在结束后 5 秒；跳转前没有其他跳转（download: 渠道名）。不对就退出码 1。
 import fs from 'node:fs';
 const { default: puppeteer } = await import('puppeteer-core');
 const [game, ...rest] = process.argv.slice(2);
 if (!game) { console.error('用法：node tools/flowcheck.mjs <游戏名> [--speed=3] [--hold] [--shots=<目录>] [--q=网址参数]'); process.exit(1); }
-const opt = Object.fromEntries(rest.map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v ?? true]; }));
+const opt = Object.fromEntries(rest.map((a) => { const s = a.replace(/^--/, ''), i = s.indexOf('='); return i < 0 ? [s, true] : [s.slice(0, i), s.slice(i + 1)]; }));   // 只按第一个 = 切：--q=log=1 的值是 log=1
 const speed = +(opt.speed || 3), tap = +(opt.tap || 0), hold = opt.hold === true ? 1e9 : +(opt.hold || 0), shots = opt.shots || null;
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true, protocolTimeout: 1800000,
   args: ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'], defaultViewport: { width: 405, height: 720, deviceScaleFactor: 2 } });
@@ -20,7 +21,7 @@ let done = null; const finished = new Promise((k) => { done = k; });
 page.on('pageerror', (e) => { console.error('[pageerror]', e.message); logs.push('pageerror ' + e.message); });
 page.on('console', (m) => {
   const s = m.text();
-  if (!/\[flow\]|download|game end|playable fail|error/i.test(s)) return;
+  if (!/\[flow\]|\[tgt\]|download|game end|playable fail|error/i.test(s)) return;   // [tgt]：--q=log=1 时每次换目标打的那行（查卡住、调数值）
   logs.push(s); console.log(s);
   if (/download: auto/.test(s)) setTimeout(done, 300);
 });
@@ -28,6 +29,10 @@ await page.goto(`http://127.0.0.1:${process.env.PORT || 8770}/games/${game}/inde
 await page.evaluate(`(async () => { while (!(window.__dbg && __dbg.st().ready)) await new Promise((k) => setTimeout(k, 50)); })()`);
 if (hold) await page.evaluate(`const iv = setInterval(() => { const f = __dbg.flow; if (__dbg.st().gameT >= ${hold}) { f.touching = false; f.lastTouch = f.relT = __dbg.st().gameT; clearInterval(iv); return; } if (!f.ended && !(__dbg.mid() && __dbg.mid().on)) { f.touching = true; if (f.firstTouch === Infinity) f.firstTouch = __dbg.st().gameT; } }, 100)`);
 if (tap) await page.evaluate(`(async () => { const d = __dbg, f = d.flow, w = (ms) => new Promise((k) => setTimeout(k, ms)); while (d.st().gameT < ${tap}) await w(10); const t0 = d.st().gameT; if (f.firstTouch === Infinity) f.firstTouch = t0; while (d.st().gameT < t0 + 0.2) { f.touching = true; await w(10); } f.touching = false; f.lastTouch = f.relT = d.st().gameT; const b0 = d.GM.busy(f.lastTouch); console.log('[flow] tap release t=' + f.lastTouch.toFixed(2) + ' busy=' + b0); })()`);
+// --dump=<秒>：到这个游戏时间打一行主角状态（位置、路径、目标、背的东西），查「自动玩卡住」用；--dumpx=<JS 表达式> 换成自己要看的（能用 d = __dbg）
+if (opt.dump) page.evaluate(`(async () => { const d = __dbg, w = (ms) => new Promise((k) => setTimeout(k, ms)); while (d.st().gameT < ${+opt.dump}) await w(20);
+  const h = d.GM.state().hero, n = (s) => s && s.n, r = ${opt.dumpx || `({ t: d.st().gameT, target: d.GM.G.target, p: h.p, path: h.path, inWater: h.inWater, carry: Object.fromEntries(Object.entries(h).filter(([k, v]) => v && v.items).map(([k, v]) => [k, n(v)])) })`};
+  console.log('[flow] dump ' + JSON.stringify(r)); })()`);
 if (shots) {
   fs.mkdirSync(shots, { recursive: true });
   page.evaluate(`(async () => {
