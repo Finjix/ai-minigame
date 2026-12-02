@@ -51,5 +51,5 @@
 ## 开发
 
 浏览器调试：服务起来后打开 `http://localhost:8772/games/icefish-tanghulu/index.html`（`?speed=3` 加速，`?zoom=0.5` 拉近，`?debug=1` 显示状态，`?log=1` 每次换目标打一行 `[tgt]`）。控制台里 `__dbg.paused = true` 定格、`__dbg.look = [x, y, z]` 挪镜头；窗格在后台时加 `?raf=timer`。
-微信：开发者工具导入 `games/icefish-tanghulu/minigame/`。试玩 AppID `wxf96d9d00c0d4b4ae`（BJ-试玩07瀑布捕鱼-糖葫芦版，2026-12-01 建，开发版本 1.0.4，2026-12-02 传），重传照 [tryplay-upload.md](../../docs/tryplay-upload.md)。
-包大小 4,040,007 字节（上限 4,194,304，余量约 150 KB；上传包 4,038,184，1.0.4）：再加资源先看底图 jpg 质量和配乐长度。
+微信：开发者工具导入 `games/icefish-tanghulu/minigame/`。试玩 AppID `wxf96d9d00c0d4b4ae`（BJ-试玩07瀑布捕鱼-糖葫芦版，2026-12-01 建，开发版本 1.0.5，2026-12-02 传），重传照 [tryplay-upload.md](../../docs/tryplay-upload.md)。
+包大小 4,040,007 字节（上限 4,194,304，余量约 150 KB；上传包 4,044,493，1.0.5）：再加资源先看底图 jpg 质量和配乐长度。
