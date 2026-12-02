@@ -54,7 +54,8 @@ export function buildCrowd(gltf, L, skipRect) {
   crowd.n = pts.length;
   FR = {};
   for (const [name, gs] of Object.entries(out)) FR[name] = gs.map((g) => {
-    const im = new THREE.InstancedMesh(g, mat, crowd.n); im.castShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im);
+    // 人群不投影：人挤得密，影子几乎都落在人身上，关掉和开着截图看不出差别，省一整遍阴影（约三成人群的面）
+    const im = new THREE.InstancedMesh(g, mat, crowd.n); im.castShadow = false; im.frustumCulled = false; im.count = 0; scene.add(im);
     const line = outline(im, 0.024, 0x0a0605);
     return { mesh: im, line, k: 0 };
   });
@@ -68,7 +69,14 @@ export function buildCrowd(gltf, L, skipRect) {
 // 让第 i 个人做一个动作（cheer / complain），做完回到 idle
 export function crowdAct(i, act, t) { if (crowd.act[i] === act) return; crowd.act[i] = act; crowd.t0[i] = t; }
 const DUR = { idle: 6, complain: 6.3, cheer: 3.2 };
-export function updateCrowd(t, hidden) {
+// 镜头外的人不画（人群 200 来人、约 29 万面，本体 + 描边 + 阴影各一遍，占了每帧三角形的八成）：脚和头顶投到屏幕上，
+// 都在外面（留一圈余量，影子和描边不会突然没了）就跳过；动作照样按时间走，回到镜头里接着动
+const _v = new THREE.Vector3();
+function onScreen(cam, x, z) {
+  for (const y of [0, 2.1]) { _v.set(x, y, z).project(cam); if (_v.x > -1.25 && _v.x < 1.25 && _v.y > -1.2 && _v.y < 1.25) return true; }
+  return false;
+}
+export function updateCrowd(t, hidden, cam = null) {
   for (const k in FR) for (const f of FR[k]) f.k = 0;
   for (let i = 0; i < crowd.n; i++) {
     if (hidden && hidden.has(i)) continue;
@@ -76,8 +84,9 @@ export function updateCrowd(t, hidden) {
     if (a !== 'idle' && e >= DUR[a]) { crowd.act[i] = a = 'idle'; crowd.t0[i] = t - crowd.ph[i] * 6; e = t - crowd.t0[i]; }
     const fr = FR[a], n = fr.length, f = fr[Math.floor(((e / DUR[a]) % 1 + 1) % 1 * n) % n];
     const p = crowd.pos[i], s = crowd.sc[i];
+    if (cam && !onScreen(cam, p[0], p[1])) continue;
     _q.setFromAxisAngle(_y, crowd.yaw[i]); _p.set(p[0], 0, p[1]); _s.set(s, s, s);
     _m.compose(_p, _q, _s); f.mesh.setMatrixAt(f.k++, _m);
   }
-  for (const k in FR) for (const f of FR[k]) { f.mesh.count = f.k; f.line.count = f.k; if (f.k) f.mesh.instanceMatrix.needsUpdate = true; }
+  for (const k in FR) for (const f of FR[k]) { f.mesh.count = f.k; f.line.count = f.k; f.mesh.visible = f.line.visible = f.k > 0; if (f.k) f.mesh.instanceMatrix.needsUpdate = true; }   // 这一帧没人用的姿势不画（省 draw call）
 }

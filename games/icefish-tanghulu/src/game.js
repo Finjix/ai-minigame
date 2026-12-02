@@ -8,7 +8,7 @@
 //   升级：踩价格地块付钱 —— 100 锤子 3 → 6 把 → 200 召唤帮手 → 500 锤子 6 → 8 把（帮手 3 → 5 把） → 1000 建坝（13 根木桩从水里冒出来挡住冰，冰都堆在坝前），买完结束。建坝要先买了帮手才出现
 import * as THREE from 'three';
 import { L, T, ORDER, WATER_Y, CHAR_YAW } from './config.js';
-import { scene } from './world.js';
+import { scene, camera } from './world.js';
 import { Item, Stack, items, updateItems, SIZE } from './items.js';
 import { makeChar } from './chars.js';
 import { makeIce, killIce, drawHammers, beginHammers, endHammers, hammerDir, burstIce, updateShards, makeDamPost } from './ice.js';
@@ -36,6 +36,7 @@ const potQ = [];    // 正在锅里蘸糖的串
 let cashPile = null;
 const dam = { posts: [], t0: -1 };
 const helpers = [];   // 帮手（买了帮手地块以后下河砸冰）
+const preHelpers = [];   // 建场时就建好的帮手模型：出场时才新建的话，第一帧现编译棕色工装的着色器，手机上卡一下
 let pile = null;      // 帮手砸出来的生串堆（锅边），一根根自动进锅
 export const emo = [];   // 头顶表情（UI 层画）：{ kind, p:[x,y,z], t0, dur }
 
@@ -74,6 +75,8 @@ export function build(protos, tex) {
   // 柜台外排队的三个人 + 后面一大片人群
   for (let i = 0; i < L.front.length; i++) front.push(newCustomer(i, 0, true));
   buildCrowd(P.crowd, L, [-1.6, 1.6, -6.0, -4.4]);
+  // 帮手先建好，放在镜头外、先显示着：main.js 建场后 renderer.compile 会把它的着色器一起编好，第一帧 update 再藏起来
+  for (let i = 0; i < T.helpers; i++) { const c = makeChar(P.hero, { kind: 'helper', tex: P.heroTex, yaw: CHAR_YAW }); c.obj.position.set(0, -40, 0); c.play('idle'); scene.add(c.obj); preHelpers.push(c); }
   // 河里一开始就漂着一河冰（成片开头就是这样），往后从上游一直漂下来
   for (let k = 0; k < T.iceN; k++) spawnIce(-11 + k * (14.5 / T.iceN) + hash(k * 3.3) * 0.6, 0);
 }
@@ -367,9 +370,10 @@ function updatePile(t) {
 }
 // ------------------------------------------------------------------ 帮手：从帮手地块走下河，各守一段河，找离自己那段近的冰、走过去站着让锤环砸
 function spawnHelper(i, t) {
-  const c = makeChar(P.hero, { kind: 'helper', tex: P.heroTex, yaw: CHAR_YAW });   // 和主角同一个模型，蓝棉袄换成棕色（chars.js 的 brownCoat）
+  const c = preHelpers[i] || makeChar(P.hero, { kind: 'helper', tex: P.heroTex, yaw: CHAR_YAW });   // 和主角同一个模型，蓝棉袄换成棕色（chars.js 的 brownCoat）；建场时建好的
+  c.obj.visible = true;
   // 主角站在地块上付钱、付完往河里走：帮手在地块靠营地那边（+x）左右分开冒出来，不挡主角下河的路
-  const tl = tiles.help, p = [tl.c[0] + 0.75, tl.c[1] + (i ? 0.8 : -0.8)];
+  const tl = tiles.help, p = [tl.c[0] + 0.95, tl.c[1] + (T.helpers > 1 ? (i ? 0.8 : -0.8) : 0.75)];
   const e = { c, i, p, vel: [0, 0], heading: -Math.PI / 2, inWater: false, show: 0, ang: i * 1.3, flash: new Array(8).fill(0), nx: {}, actT: -9, home: L.helpHome[i % L.helpHome.length], ice: null, born: t };
   c.obj.position.set(p[0], 0, p[1]); c.obj.rotation.y = e.heading; c.play('idle'); scene.add(c.obj);
   puff([p[0], 0.6, p[1]], t, 0.9); emo.push({ kind: 'smile1', p: [p[0], 2.1, p[1]], t0: t + 0.1, dur: 1.1 });
@@ -511,7 +515,8 @@ export function update(t, dt, auto) {
   updateIce(t, dt);
   updateShards(t, dt);
   updateCustomers(t, dt); updateLeavers(t, dt); updateRain(t);
-  updateCrowd(t);
+  if (!G.help) for (const c of preHelpers) c.obj.visible = false;   // 编译过了，出场前不画
+  updateCrowd(t, null, camera);
   updateDam(t);
   updateItems(t);
   updateFx(t);

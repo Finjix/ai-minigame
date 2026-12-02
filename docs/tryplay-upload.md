@@ -22,7 +22,7 @@
 | 水下巨木 `underwater-log` | BJ-试玩04水下巨木 | `wxf9e7f3d2077359a5` | 1.0.5（2026-11-30，开局 1.5 秒、功能区不算停手） |
 | 瀑布捞鱼 · 寿司版 `waterfall-fishing-sushi` | BJ-试玩05瀑布捞鱼-寿司版 | `wxbfa4801cafec04ad` | 1.0.0（2026-12-01，首次上传） |
 | 水下巨木 · Q 版 `underwater-log-q` | BJ-试玩06水下巨木-Q版 | `wx739dec16ebc28d7a` | 1.0.0（2026-12-01，首次上传） |
-| 瀑布捕鱼 · 糖葫芦版 `icefish-tanghulu` | BJ-试玩07瀑布捕鱼-糖葫芦版 | `wxf96d9d00c0d4b4ae` | 1.0.3（2026-12-02，修手机上冰没裂纹、碎冰特效看不见；试玩包 `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfoTDLbtL_lJETi6rh4c`） |
+| 瀑布捕鱼 · 糖葫芦版 `icefish-tanghulu` | BJ-试玩07瀑布捕鱼-糖葫芦版 | `wxf96d9d00c0d4b4ae` | 1.0.4（2026-12-02，帮手改成一个、出场不卡、人群只画镜头里的；试玩包 `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfoTDLbtL_lPDntGudIs`） |
 
 ## 步骤
 
