@@ -1,56 +1,70 @@
-# AI 微信小游戏
+# AI 微信试玩小游戏
 
-使用 AI 把玩法视频做成微信试玩小游戏的项目，一个仓库放多个小游戏。
+把玩法视频改编为微信原生小游戏。每款游戏独立打包，浏览器预览和微信开发者工具使用同一份 Three.js 代码。
 
-- 制作流程：[docs/video-to-minigame.md](docs/video-to-minigame.md)
-- 经验库（踩过的坑、交付前自查）：[docs/lessons.md](docs/lessons.md)
-- Agent 指南（定稿规则、每次任务后怎么更新文档）：[AGENTS.md](AGENTS.md)
+[制作流程](docs/video-to-minigame.md) · [交付自查与排错](docs/lessons.md) · [试玩上传](docs/tryplay-upload.md) · [Agent 指南与定稿规则](AGENTS.md)
+
+## 快速开始
+
+在仓库根目录打开 PowerShell，使用 Node.js 22.12 或更高版本。以下以水下巨木为例。
+
+```powershell
+npm ci    # 首次安装或锁文件变更后执行
+node tools/build.mjs underwater-log
+npm run serve
+```
+
+- 浏览器打开[水下巨木预览](http://127.0.0.1:8770/games/underwater-log/index.html)。修改源码后重新打包并刷新。
+- 微信开发者工具导入 `games/underwater-log/minigame/`。
+- 在另一个终端运行 `node tools/flowcheck.mjs underwater-log` 检查自动玩。完整交付检查见[第 6 步](docs/video-to-minigame.md#第-6-步-验证)。
+
+命令中的 `underwater-log` 可换成下表的目录名。只运行已有游戏时无需源工程。
 
 ## 小游戏
 
-| 目录 | 名字 | 说明 |
+| 目录名 | 玩法与资源说明 | 适合参考的做法 |
 |---|---|---|
-| [`games/waterfall-fishing/`](games/waterfall-fishing/README.md) | 瀑布捞鱼 | 无尽冬日写实试玩：下塘捞鱼 → 加工 → 卖货 → 升级，改编自 `20261027_Township换皮_V17写实` |
-| [`games/underwater-log/`](games/underwater-log/README.md) | 水下巨木 | 无尽冬日写实试玩：研磨机磨巨木 → 背木头添柴 → 烤肉 → 卖给顾客变钞票 → 传送带、第二个柜台、研磨机升级，改编自 `水下巨木_写实投影版工程_V20` |
-| [`games/waterfall-fishing-sushi/`](games/waterfall-fishing-sushi/README.md) | 瀑布捞鱼 · 寿司版 | 瀑布捞鱼换皮：画面换成 `V17寿司版_工程包_1111` 的卡通版，玩法、代码照搬 |
-| [`games/underwater-log-q/`](games/underwater-log-q/README.md) | 水下巨木 · Q 版 | 水下巨木换皮：画面换成 `水下巨木_Q版工程_V21` 的卡通版，玩法、代码照搬 |
-| [`games/icefish-tanghulu/`](games/icefish-tanghulu/README.md) | 瀑布捕鱼 · 糖葫芦版 | 卡通试玩：河里转锤砸冰取糖葫芦 → 熬糖插草把子 → 卖给排队的人群 → 升锤子、建坝，改编自 `GOF3D9435_瀑布捕鱼_工程包_1130`（新玩法，不是瀑布捞鱼的换皮） |
+| `waterfall-fishing` | [瀑布捞鱼](games/waterfall-fishing/README.md) · 下塘捕鱼、加工、卖货、雇工 | V17 写实合成、栅栏互动、人群动作 |
+| `underwater-log` | [水下巨木](games/underwater-log/README.md) · 磨木、添柴、烤肉、升级柜台 | V20 写实投影、背包排布、自动寻路 |
+| `waterfall-fishing-sushi` | [瀑布捞鱼 · 寿司版](games/waterfall-fishing-sushi/README.md) | V17 卡通换皮、重烘材质与配乐替换 |
+| `underwater-log-q` | [水下巨木 · Q 版](games/underwater-log-q/README.md) | V21 卡通换皮、按原版清单匹配网格 |
+| `icefish-tanghulu` | [瀑布捕鱼 · 糖葫芦版](games/icefish-tanghulu/README.md) · 砸冰取串、熬糖、卖货、建坝 | 独立玩法、时间线导出、冰面折射 |
+| `dongpo-pork` | [砂锅东坡肉 · 有食堂版](games/dongpo-pork/README.md) · 投柴生火、打包卖货、顾客进食堂 | D14 写实底图、解锁补丁、风雪、多种居民 |
+| `dongpo-pork-nohall` | [砂锅东坡肉 · 无食堂版](games/dongpo-pork-nohall/README.md) · 顾客买完直接离场 | D15 复用 D14 玩法代码，独立底图、配乐和封面 |
 
 ## 目录约定
 
-| 路径 | 是什么 |
+| 路径 | 用途 |
 |---|---|
-| `games/<名字>/minigame/` | 该游戏的微信小游戏工程（开发者工具导入这个目录） |
-| `games/<名字>/src/` | 该游戏源码，入口 `src/main.js` |
-| `games/<名字>/tools/` | 该游戏专用的资源脚本 |
-| `shared/playable/` | 所有游戏共用的试玩外壳：微信适配、平台差异、加载、声音、2D 界面（logo、立即体验、轻划移动、摇杆、HUD、气泡） |
-| `tools/build.mjs` | 共用打包：`node tools/build.mjs [名字…] [--dev] [--dbg]`，不写名字打包全部；`--dbg` 让微信里也显示状态浮层 |
-| `tools/wxide.mjs` | 微信开发者工具命令行的包装（参数不经过 cmd.exe）：`node tools/wxide.mjs simulator_screenshot --project <绝对路径>` |
-| `tools/html.mjs` | 单文件 HTML：`node tools/html.mjs <名字> [输出.html]`，把 `minigame/` 的 js 和资源（base64）塞进一个文件，双击就能在浏览器里玩；电脑宽屏时居中显示成 9:16 竖框。先正常打包（不要 `--dbg`） |
-| `tools/serve.mjs` | 共用本地服务：`/games/<名字>/…` 浏览器里跑游戏；烘焙页和 `/_save` 用环境变量 `BAKE_GAME`、`TW_ROOT` 指定游戏和源工程；`/repo/node_modules/…` 让源工程页面借仓库里的 three 扩展（GLTFExporter） |
-| `tools/flowcheck.mjs` | 试玩流程回归（无头 Edge）：`node tools/flowcheck.mjs <名字> [--hold \| --hold=20] [--shots=<目录>]`，跑一局打印解锁时间，检查自动玩、中间页、结束、跳转、时长打点；端口不是 8770 时用 `PORT` 指定 |
-| `tools/shot.mjs` | 无头截图：等到页面里某个状态定格截画布，`--eval` 时打印一段 JS 的结果（量尺寸、数穿模） |
-| `build/<名字>/` | 烘焙中间产物（不进仓库） |
-| `tools/tryplay.mjs` | 服务商平台试玩广告（无头 Edge）：`login` 取登录二维码、`create <名称>` 建试玩 AppID、`list`、`versions <AppID…>` 查开发版本、`qr <AppID…>` 取体验二维码。完整的上传流程见 [docs/tryplay-upload.md](docs/tryplay-upload.md) |
-| `docs/` | 制作流程和经验库，每个任务结束都要更新 |
+| `games/<游戏名>/src/` | 源码入口 `main.js`，布局和数值见 `config.js` |
+| `games/<游戏名>/minigame/` | 微信工程。`game.js` 加载打包产物 `js/main.js`，`assets/` 存资源，`index.html` 供浏览器调试 |
+| `games/<游戏名>/tools/` | 该游戏专用的烘焙、压缩和资源处理脚本 |
+| `shared/playable/` | 各游戏共用的微信适配、加载、声音、界面和跳转逻辑 |
+| `tools/` | 跨游戏的开发与交付工具 |
+| `_ref/`、`build/<游戏名>/` | 成片参考帧和本地中间产物，均不入库 |
 
-新加一个游戏：建 `games/<名字>/src/main.js` 和 `games/<名字>/minigame/`（`game.js`、`game.json`、`project.config.json`），`node tools/build.mjs <名字>` 即可。完整步骤见 [docs/video-to-minigame.md](docs/video-to-minigame.md)。
+## 常用命令
 
-## 开发
+| 任务 | 命令 |
+|---|---|
+| 打包指定游戏 | `node tools/build.mjs <游戏名> [其他游戏名…]`，省略名称或运行 `npm run build` 会重建全部游戏 |
+| 启动预览或烘焙服务 | `node tools/serve.mjs`，仅监听本机 `127.0.0.1`，默认端口 8770。烘焙用的 `BAKE_GAME`、`TW_ROOT` 见[第 4 步](docs/video-to-minigame.md#第-4-步-画面与资源) |
+| 流程回归 | `node tools/flowcheck.mjs <游戏名>`，可选 `--hold`、`--hold=20`、`--tap=<秒>`、`--shots=<目录>` |
+| 定格截图或读取状态 | `node tools/shot.mjs <游戏名> "<网址参数>" "<条件>" <输出.jpg> [张数] [间隔毫秒]`，输出写 `--eval` 时计算表达式 |
+| 查看模型体积 | `node tools/glbsize.mjs <模型.glb> [其他模型.glb…]` |
+| 导出离线网页 | 正常打包后运行 `node tools/html.mjs <游戏名> [输出.html]`，默认输出 `build/<游戏名>/<游戏名>.html` |
+| 操作微信开发者工具 | `node tools/wxide.mjs <工具名> --project <minigame 绝对路径>` |
+| 管理试玩 AppID 和版本 | `node tools/tryplay.mjs --help`，操作步骤见[上传说明](docs/tryplay-upload.md) |
 
-```powershell
-npm install
-```
+调试构建可选 `--dev`（不压缩，带源码映射）、`--dbg`（状态浮层）或 `--nodom`（在微信模拟器中屏蔽 DOM）。调试结束后重新正常打包。
 
-```powershell
-npm run build
-```
+`flowcheck` 和 `shot` 需要先启动预览服务，默认使用本机 Edge。可用 `CHROME_PATH` 指定浏览器路径。更换端口时，在服务和测试终端中都设置 `$env:PORT`。
 
 ## 微信开发者工具 MCP（Windows）
 
-1. 打开微信开发者工具，在「设置 → 安全设置」中开启「服务端口」并复制「MCP Token」。在 PowerShell 中运行 `Get-Command wechatide`，确认 CLI 已加入 `PATH`。
-2. 在 `%LOCALAPPDATA%` 下创建 `ai-minigame` 文件夹，把 Token 单独保存到 `wechat-devtools.token`。文件中只填 Token 本身。
-3. 首次使用时，运行 `wechatide -c codex-ai-minigame check_wechatide_status`。如果微信开发者工具弹出授权请求，请允许 `codex-ai-minigame`。如果 CLI 返回 `taskId`，授权后运行 `wechatide -c codex-ai-minigame polling_task_result --task-id <taskId>` 查询授权结果。
-4. 保持微信开发者工具运行，在 Codex 中信任此项目并开启新会话。可在项目目录运行 `codex mcp get wechat-devtools` 确认配置已加载。
+1. 开启开发者工具的「设置 → 安全设置 → 服务端口」，复制 MCP Token。在 PowerShell 运行 `Get-Command wechatide` 确认 CLI 可用。
+2. 将 Token 单独保存到 `%LOCALAPPDATA%\ai-minigame\wechat-devtools.token`。目录不存在时先创建。
+3. 首次运行 `wechatide -c codex-ai-minigame check_wechatide_status`，按提示授权。如返回 `taskId`，用 `wechatide -c codex-ai-minigame polling_task_result --task-id <taskId>` 查询结果。
+4. 保持开发者工具运行，在 Codex 信任项目并开启新会话。运行 `codex mcp get wechat-devtools` 检查配置。刷新 Token 后更新本机文件，再开新会话。
 
-刷新 MCP Token 后，更新本机文件并重新开启 Codex 会话。
+命令行工具 `wxide.mjs` 默认使用标准安装目录。自定义安装时用 `WXIDE_DIR` 指定目录，必要时用 `WXIDE_EXE` 指定可执行文件。客户端名由 `WXIDE_CLIENT` 设置，默认 `codex-ai-minigame`。

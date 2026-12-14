@@ -1,65 +1,61 @@
-# 打包上传试玩开发版本
+# 上传微信试玩开发版本
 
-把做好的游戏传成微信「试玩广告」的**开发版本**。只在用户要求时做。
+仅在用户要求时上传。服务商平台负责创建试玩 AppID、关联小游戏和管理版本，微信开发者工具负责上传代码。上传开发版本不包含提审或发布。
 
-## 分工：服务商平台和开发者工具各管什么
+## 选择试玩 AppID
 
-| 做什么 | 在哪做 | 说明 |
-|---|---|---|
-| 建试玩 AppID，关联小游戏 | 服务商平台（`tools/tryplay.mjs create`） | 每个游戏只建一次。开发者工具建不了，它的 AppID 列表里也看不到试玩 AppID（`get_user_appids` 只返回测试号） |
-| 打包上传代码 | 微信开发者工具（MCP `upload`） | `project.config.json` 的 `appid` 填试玩 AppID，开发者工具会认成试玩广告项目（appType 20，「试玩广告模式」） |
-| 查看开发版本、提交审核、发布、体验 | 服务商平台 | 开发者工具传完会提示「上传成功后，需要前往服务商平台管理本次上传版本」 |
+以下是仓库记录，关联小游戏为「无尽冬日」`wxada4175c8b2a9864`。版本可能变化，重传前用 `versions` 核对平台记录。新游戏沿用 `BJ-试玩<两位序号><游戏名>`，按平台列表确定序号。
 
-所以**第一次**传某个游戏要先去平台建 AppID；以后改版重传，只要在开发者工具里 `upload`（版本号加一），再用 `versions` 核对一下。
-
-## 已经建好的试玩 AppID
-
-关联的小游戏都是「无尽冬日」`wxada4175c8b2a9864`，名称照 `BJ-试玩<两位序号><游戏名>` 起（01 拉网捕鱼写实版、02 围炉煮冰是之前别人建的）。新游戏开工前先跑 `node tools/tryplay.mjs list BJ-试玩`，看下一个序号是多少。
-
-| 游戏 | 试玩名称 | 试玩 AppID | 开发版本 |
+| 游戏目录 | 试玩名称 | 试玩 AppID | 上次记录 |
 |---|---|---|---|
-| 瀑布捞鱼 `waterfall-fishing` | BJ-试玩03瀑布捞鱼 | `wxa1ed39683c61fdc3` | 1.0.4（2026-11-30，开局 1.5 秒、功能区不算停手） |
-| 水下巨木 `underwater-log` | BJ-试玩04水下巨木 | `wxf9e7f3d2077359a5` | 1.0.5（2026-11-30，开局 1.5 秒、功能区不算停手） |
-| 瀑布捞鱼 · 寿司版 `waterfall-fishing-sushi` | BJ-试玩05瀑布捞鱼-寿司版 | `wxbfa4801cafec04ad` | 1.0.0（2026-12-01，首次上传） |
-| 水下巨木 · Q 版 `underwater-log-q` | BJ-试玩06水下巨木-Q版 | `wx739dec16ebc28d7a` | 1.0.0（2026-12-01，首次上传） |
-| 瀑布捕鱼 · 糖葫芦版 `icefish-tanghulu` | BJ-试玩07瀑布捕鱼-糖葫芦版 | `wxf96d9d00c0d4b4ae` | 1.0.5（2026-12-02，冰块透明折射、冰里的串动态扭曲、冰影子；试玩包 `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfoTDLbtL_lDi6CXZj-M`） |
+| `waterfall-fishing` | BJ-试玩03瀑布捞鱼 | `wxa1ed39683c61fdc3` | 1.0.4 · 2026-11-30 |
+| `underwater-log` | BJ-试玩04水下巨木 | `wxf9e7f3d2077359a5` | 1.0.5 · 2026-11-30 |
+| `waterfall-fishing-sushi` | BJ-试玩05瀑布捞鱼-寿司版 | `wxbfa4801cafec04ad` | 1.0.0 · 2026-12-01 |
+| `underwater-log-q` | BJ-试玩06水下巨木-Q版 | `wx739dec16ebc28d7a` | 1.0.0 · 2026-12-01 |
+| `icefish-tanghulu` | BJ-试玩07瀑布捕鱼-糖葫芦版 | `wxf96d9d00c0d4b4ae` | 1.0.5 · 2026-12-02 |
 
-## 步骤
+砂锅东坡肉两版的工程配置仍使用测试号。首次上传前核对平台是否已有同名试玩。糖葫芦版 1.0.5 的历史试玩包 ID 为 `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfoTDLbtL_lDi6CXZj-M`。
 
-1. **打包、验证**：`node tools/build.mjs <名字>`，然后按 [video-to-minigame.md](video-to-minigame.md) 第 6 步验证。包要小于 4 MB（`index.html` 和 `dev/` 被 `packOptions.ignore` 排除）。
-2. **登录平台**（登录态存在 `build/tryplay/profile` 里，没过期就直接跳过扫码）：
-   ```
-   node tools/tryplay.mjs login        # 后台跑
-   ```
-   打印出 `QR build/tryplay/login-qr.jpg` 以后，把这张图复制到 `_ref/` 再用 SendUserFile 发给用户扫码（文件面板只能打开会话目录里的文件）。扫完脚本会自己选企业账号「上海青笛科技有限公司」，最后打印 `LOGGED IN 无尽冬日=wxada4175c8b2a9864 …`。二维码 5 分钟内有效，过期了重新跑。
-3. **建试玩 AppID**（只有第一次）：
-   ```
-   node tools/tryplay.mjs create BJ-试玩05<游戏名>
-   ```
-   提交前会核对「无尽冬日」的 AppID 是不是 `wxada4175c8b2a9864`（`--game`、`--bind` 可以改）；同名的已经有了就不再建，直接打印出来。最后一行是 `APPID wx…`。
-4. **写 AppID**：把 `games/<名字>/minigame/project.config.json` 的 `appid` 改成这个试玩 AppID，并补进上面的表。项目窗口开着的话，先用 `close_project_window` 关掉再改。
-5. **上传**：开发者工具 MCP `upload`，`project` 是 `D:/project/ai-minigame/games/<名字>/minigame`，`upload-version` 填 `1.0.0`（重传就往上加），`desc` 填试玩名称。返回 `success: true` 和包大小就算传上去了。MCP 用不了时用命令行：`node tools/wxide.mjs upload --project <同上> --upload-version 1.0.0 --desc <试玩名称>`。
-6. **核对**：
-   ```
-   node tools/tryplay.mjs versions <试玩AppID> …
-   ```
-   每个 AppID 应该打出一行：版本号、上传时间、上传人、备注、试玩包 ID（`playable@wxada4175c8b2a9864@…`）。每个 AppID 只留最新上传的那个开发版本。平台网页上「开发版本」那张表默认只列一个 AppID（现在是 2024 年的旧版本），在网页上看要按 AppID 筛选。
-7. **手机体验**：`node tools/tryplay.mjs qr <试玩AppID> …` 把每个开发版本的「体验」二维码存到 `build/tryplay/preview-<AppID>.jpg`（就是平台上「体验」悬停出来的那张，扫码进的是「试玩广告预览」小程序 `wx81fb74b6f8ca18d6`）。复制到 `_ref/` 发给用户扫。**只有真机能验出试玩环境的问题**，开发者工具模拟器跑的是普通小游戏环境（见下面的坑）。
-8. **收尾**：`node tools/tryplay.mjs stop` 关掉无头 Edge。告诉用户每个游戏的试玩 AppID、版本号、试玩包 ID，并说明**还没有提交审核**、没有在手机上体验（提交审核、发布要用户自己决定）。
+## 1. 登录并确认关联
 
-## 坑
+```powershell
+node tools/tryplay.mjs login
+node tools/tryplay.mjs games
+node tools/tryplay.mjs list BJ-试玩
+```
 
-- **试玩广告的运行环境不是普通小游戏**：手机上跑在 magicbrush 里（报错栈里有 `MagicNewAdPlayable.js`），`wx` 是另一套，[官方只保证这些](https://developers.weixin.qq.com/minigame/dev/guide/open-ability/playable/api.html)：`createCanvas`、`createImage`、`loadFont`、`onTouchStart/Move/End/Cancel`、`getFileSystemManager`、`getSystemInfoSync`、`getAccountInfoSync`、`createInnerAudioContext`、`createWebAudioContext`、`createVideoDecoder`、`setEnableDebug`、`notifyMiniProgramPlayableStatus`、`reportGameEvent`。不在列表里的接口**可能还在，但返回空对象**，判断「函数在不在」是不够的：
-  - 1.0.0：拉起失败「`i.now is not a function`」。`wx.getPerformance()` 返回的对象没有 `now`（`shared/playable/adapter.js`，现在兜底 `Date.now`）。
-  - 1.0.1：加载不出来，画面一直闪纯色。屏幕尺寸取自 `wx.getWindowInfo()`，返回空对象，画布宽高成了 NaN。现在 `sysInfo()` 每个数都判断，依次用 `getWindowInfo`、`getSystemInfoSync`、画布大小，启动时打一行 `[flow] sysinfo`。
-  - 1.0.2：水下巨木在 **iOS** 上加载停在 96%，安卓正常；1.0.3 加了「声音最多等 5 秒」以后能进游戏，但没有配乐。原因是 `assets/audio/audio.json` 里有一句 GBK 编码的中文：iOS 试玩环境用 `readFile(…, 'utf8')` 读不是合法 UTF-8 的文件时，`success`、`fail` 都不回调，声音整个没加载（进度条不算声音，所以停在 96%）。安卓和浏览器都能读。现在包里的 JSON 一律 UTF-8，`node tools/build.mjs` 打包时检查，不合法就报错。声音最多等 5 秒的上限留着（`shared/playable/audio.js`）。（当时先怀疑配乐是 32 kHz，也一起改成了 44.1 kHz，但这不是原因。）iOS 和安卓**两边都要扫，还要听有没有声音**（官方文档也要求双端都验证才能上传）。
-  - 糖葫芦版 1.0.0：手机一扫码就提示「试玩结束」。源码里一句没用的 `document.createElement`：开发者工具模拟器里有 `document` / `window`，真机没有，建场抛错，外壳按加载失败调 `autoJump` 把试玩交还平台。现在 `tools/build.mjs` 打包时查源码里直接用 `document.` / `window.` 的行；上传前用 `node tools/build.mjs <名字> --nodom` 打一个把 `document`、`window` 遮掉的包，在开发者工具里看能不能起来（1.0.0 的包这样一跑就复现了），看完重新正常打包。
-  - 糖葫芦版 1.0.2：手机上冰挨锤不出裂纹、碎冰的白烟水花看不见（开发者工具里都正常）。真机解图片 / 画布时把 RGB 预乘了透明度：`ice.png` 把裂纹存在 B 通道、白边存在 A 通道，96% 的像素 A = 0，裂纹跟着成了 0；白色半透明的特效图上屏成了透明度的平方。在浏览器里把 `ice.png` 换成预乘过的版本就复现了。**贴图里的数据不能放在透明通道里**（拆成 RGB 图 + 一张灰度图，`icefish-tanghulu/tools/icetex.py`）；只有透明度的特效图直接按像素算成 `DataTexture`（`fx.js` 的 `alphaTex`），不经过画布。1.0.3 修。
-  - 所以：`wx` 接口一律走 `platform.js` 的 `wxGet`（不在或报错就返回 null），**用到的返回值都要判断**，优先用上面列表里的接口。不在列表里的接口只能当可有可无的东西用（`onShow`、`vibrateShort`、`getMenuButtonBoundingClientRect`、`onError`）。
-  - 开发者工具模拟器测不出这类问题。交付前用 `qr` 让用户真机扫一次。还拉不起来就打 `--dbg` 包上传：`--dbg` 包会调 `wx.setEnableDebug` 打开试玩的 vConsole（试玩不能真机调试），让用户截 vConsole 里的报错。
-- 浏览器窗格在这台机器上没开，平台网页用无头 Edge 操作（`--headless=new --remote-debugging-port=9333`，脚本里已经写好）。配置目录里同步进来的 Edge 扩展（AdGuard、Tampermonkey）会开欢迎页，所以加了 `--disable-extensions`。
-- 首页那张二维码是半透明的占位图，扫了没用。要点右上「登录」，页面才会请求 `/ngi/getWxQrCodeInfo`，真二维码在 `https://open.weixin.qq.com/connect/qrcode/<uuid>`。
-- 试玩页本体在 `game.weixin.qq.com` 的 iframe 里，主页面的 `innerText` 只有一行版权。接口都在 `/cgi-bin/gamewxagchannelwap/` 下面（`getplayableaccountlistforfuwu`、`getplayablebindminigamelist`、`getplayablebizversionlistforfuwu`），要在 iframe 里带着 cookie 请求。
-- 新建对话框的名称输入框会留着上一次填的字，要全选删掉再输入（脚本里是 Ctrl+A、Backspace）。创建成功后会弹「创建成功」框，要点「确认」关掉，不然后面的点击都会被它挡住。
-- puppeteer 的鼠标点击在这个页面上偶尔会卡住不返回，脚本里一律用 DOM 的 `click()`。上一次留下的标签页可能停在弹窗上，所以脚本每次都开一个新标签页。
-- 接入文档（`https://docs.qq.com/doc/DUFpxWUpOdGhEb0FJ`）是腾讯文档，画在 canvas 上，抓不到文字，要看就让用户打开。
+`login` 使用无头 Edge，默认选择「上海青笛科技有限公司」，可用 `--org` 指定。登录态保存在 `build/tryplay/profile/`。打印 `QR` 时将对应的 `build/tryplay/login-qr.jpg` 发给用户扫码。脚本等待最多 5 分钟，看到 `LOGGED IN` 后继续。首页占位图无法登录。
+
+- **已有 AppID** 时，核对名称和 `bind_appid`，用 `node tools/tryplay.mjs versions <试玩AppID>` 查现有开发版本。
+- **首次创建**时运行 `node tools/tryplay.mjs create "<试玩名称>"`。脚本复用同名记录，默认关联上表的小游戏。其他关联对象用 `--game "<小游戏名称>" --bind <小游戏AppID>` 指定。核对输出的 `APPID` 和 `bind`。
+- 更新**工程配置**前，先关闭对应项目窗口，再把试玩 AppID 写入 `games/<游戏名>/minigame/project.config.json` 的 `appid`。小游戏 AppID 用于关联，测试号用于开发。
+
+## 2. 验证并上传
+
+按[制作流程第 6 步](video-to-minigame.md#第-6-步-验证)完成回归和 `--nodom` 验证，恢复正常包。使用开发者工具 MCP 的 `upload`，也可以在仓库根目录用 PowerShell 上传。下例中 `$game`、`$version`、`$name` 分别是游戏目录名、版本号和平台上的试玩名称。
+
+```powershell
+$project = (Resolve-Path "games/$game/minigame").Path
+node tools/wxide.mjs upload --project $project --upload-version $version --desc $name
+```
+
+首版用 `1.0.0`，重传递增版本号。检查返回的 `success` 和包大小，再到服务商平台按试玩 AppID 核对。
+
+## 3. 核对版本与体验码
+
+```powershell
+$appId = (Get-Content -Raw "$project/project.config.json" | ConvertFrom-Json).appid
+node tools/tryplay.mjs versions $appId
+node tools/tryplay.mjs qr $appId
+node tools/tryplay.mjs stop
+```
+
+`versions` 和 `qr` 均可传多个 AppID。逐个对照版本号、上传时间、上传人、备注和试玩包 ID。更新上表，向用户提供试玩 AppID、版本号、试玩包 ID 和 `build/tryplay/preview-<AppID>.jpg` 体验码。说明提审状态和 iOS、安卓实测情况。
+
+## 常见问题
+
+- **开发者工具只列出测试号**时，用 `tryplay.mjs list` 查试玩 AppID。网页的「开发版本」列表需要按 AppID 筛选。
+- **登录或创建页面卡住**时，查看 `game.weixin.qq.com` 的 iframe。登录二维码来自点击「登录」后的请求。创建表单可能保留上次输入，提交前核对名称和关联游戏。提交后没查到记录时，先到平台核实。
+- 模拟器正常但**手机启动失败、画面异常或无声**时，先查[真机兼容](lessons.md#真机兼容)。需上传调试包排查时，`--dbg` 会启用 vConsole，收集报错后恢复正常构建。
+
+[微信试玩 API 文档](https://developers.weixin.qq.com/minigame/dev/guide/open-ability/playable/api.html) · [接入文档](https://docs.qq.com/doc/DUFpxWUpOdGhEb0FJ)
