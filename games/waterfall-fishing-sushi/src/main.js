@@ -14,7 +14,7 @@ import { createJoystick } from '../../../shared/playable/joystick.js';
 import { addStatic, makeSnow } from './fx.js';
 import { initAudio, play, startBgm, endMusic, resume } from '../../../shared/playable/audio.js';
 import { onTouch, sysInfo, raf, now, report, reportTime, gameEnd, download, autoJump, isWx, query, loadImage, onShowHide, createCanvas } from '../../../shared/playable/platform.js';
-import { T, L, WATER_Y } from './config.js';
+import { T, L, WATER_Y, variant } from './config.js';
 import { createMid } from '../../../shared/playable/midjump.js';
 import { clamp01, smooth, backOut, lerp, hash } from '../../../shared/playable/util.js';
 
@@ -40,7 +40,10 @@ async function boot() {
   if (si.safeTop) ui.y = Math.max(ui.y, si.safeTop * k + 10);
   if (si.menu && si.menu.bottom) HUDY = Math.max(HUDY, si.menu.bottom * k + 48);
   // 加载页先起来：logo、封面图、货的图标
-  const [logo, cover, packIconImg] = await Promise.all([loadImage('assets/ui/logo.png'), loadImage('assets/ui/cover.jpg'), loadImage('assets/ui/pack_icon.png')]);
+  const [logo, cover, packIconImg, filletIcon] = await Promise.all([
+    loadImage('assets/ui/logo.png'), loadImage('assets/ui/cover.jpg'), loadImage('assets/ui/pack_icon.png'),
+    variant.filletParts && loadImage('assets/ui/fillet.png'),
+  ]);
   const { LOGO } = UI.buildAtlas({ W, H, logo, bubIcon: packIconImg, coverImg: cover, renderer: world.renderer }); ui.h = LOGO.h; hi.y = ui.y + ui.h + 10;
   MID = createMid({ W, H, at: T.mid, dur: T.midDur });
   LD.setProgress((f) => { progress = Math.max(progress, 0.08 + f * 0.82); });
@@ -61,9 +64,10 @@ async function boot() {
     initAudio(),
   ]);
   tex.packIconImg = packIconImg;
+  tex.pickIcon = filletIcon ?? packIconImg;
   initEnv({ col: tex.col, dep: tex.dep, flow: tex.flow });
   initLights();
-  const it = initItems(MD, tex);
+  const it = initItems(MD, tex, variant.filletParts);
   const P = {
     hero: proto(MD.hero, 0.04497987710180218), chef: proto(MD.chef, -0.0006233895371590902), cust: proto(MD.cust, 0.10685263368247756), crowd: MD.crowd, fishGeo: it.fishGeo,
     heroTex: { hero_body: tex.heroBody, hero_eye: tex.heroBody, hero_lan: tex.heroLan }, fisherTex: { hero_body: tex.fisherBody, hero_eye: tex.fisherBody, hero_lan: tex.fisherLan },

@@ -54,3 +54,6 @@ export const T = {
   mid: 60, midDur: 5,              // 满 60 秒暂停弹「立即体验」中间跳转页，倒计时 5 秒没点就回到游戏（shared/playable/midjump.js）
 };
 export const ORDER = ['hire', 'belt', 'staff'];   // 地块出现 / 解锁顺序
+
+// 每个包有独立的模块实例。10、11 的入口在建场前配置各自的玩法，05 不加载衍生模块。
+export const variant = {};

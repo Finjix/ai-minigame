@@ -1,6 +1,6 @@
 # AI 微信试玩小游戏
 
-把玩法视频改编为微信原生小游戏。每款游戏独立打包，浏览器预览和微信开发者工具使用同一份 Three.js 代码。
+把玩法视频改编为微信原生小游戏，也可以从[游戏列表](#小游戏)选一款做[迭代、换皮或玩法衍生](docs/video-to-minigame.md#基于已有游戏迭代)。每款游戏独立打包，浏览器预览和微信开发者工具使用同一份 Three.js 代码。
 
 [制作流程](docs/video-to-minigame.md) · [交付自查与排错](docs/lessons.md) · [试玩上传](docs/tryplay-upload.md) · [Agent 指南与定稿规则](AGENTS.md)
 
@@ -27,6 +27,8 @@ npm run serve
 | `waterfall-fishing` | [瀑布捞鱼](games/waterfall-fishing/README.md) · 下塘捕鱼、加工、卖货、雇工 | V17 写实合成、栅栏互动、人群动作 |
 | `underwater-log` | [水下巨木](games/underwater-log/README.md) · 磨木、添柴、烤肉、升级柜台 | V20 写实投影、背包排布、自动寻路 |
 | `waterfall-fishing-sushi` | [瀑布捞鱼 · 寿司版](games/waterfall-fishing-sushi/README.md) | V17 卡通换皮、重烘材质与配乐替换 |
+| `waterfall-fishing-sushi-10` | [BJ-试玩10瀑布捞鱼寿司版-衍生01](games/waterfall-fishing-sushi-10/README.md) · 金鱼和现做寿司 | 一网最多捞三条、金鱼切三盘、柜台自动加热鱼片做寿司 |
+| `waterfall-fishing-sushi-11` | [BJ-试玩11瀑布捞鱼寿司版-衍生02](games/waterfall-fishing-sushi-11/README.md) · 回转寿司 | 鱼片须经六格烤炉加热成寿司，回转台自动出餐，顾客取餐付款 |
 | `underwater-log-q` | [水下巨木 · Q 版](games/underwater-log-q/README.md) | V21 卡通换皮、按原版清单匹配网格 |
 | `icefish-tanghulu` | [瀑布捕鱼 · 糖葫芦版](games/icefish-tanghulu/README.md) · 砸冰取串、熬糖、卖货、建坝 | 独立玩法、时间线导出、冰面折射 |
 | `dongpo-pork` | [砂锅东坡肉 · 有食堂版](games/dongpo-pork/README.md) · 投柴生火、打包卖货、顾客进食堂 | D14 写实底图、解锁补丁、风雪、多种居民 |

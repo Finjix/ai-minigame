@@ -1,4 +1,4 @@
-// 玩法（照成片的因果链改成能玩的）：
+// 寿司版共用流程。以下是 05 的默认玩法，10、11 由各自的 config.js 配置开场、升级和特殊玩法。
 //   下塘：主角走出院门、跳进塘里，身前的红色扇形网扫到的鱼一条条跳到背上摞起来（摞满 10 条）
 //   加工：背着鱼走到加工台，鱼一条条飞上台，厨师切好装盒，盒子码在台子出货位
 //   卖货：拿上盒子走到柜台后的虚线框，盒子越过柜台飞到排队的人头上（人群里也跟着下一阵「肉雨」），满意了打钩离开
@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { moveManual } from '../../../shared/playable/joystick.js';
 import { createWallet } from '../../../shared/playable/wallet.js';
-import { L, T, ORDER, WATER_Y } from './config.js';
+import { L, T, ORDER, WATER_Y, variant } from './config.js';
 import { scene, camera, toUI, SUN, realLook } from './world.js';
 import { Item, Stack, items, updateItems, SIZE, bakedGeo } from './items.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -40,6 +40,7 @@ let zones = {}, stand, fanHero, fanFisher;
 const front = [];
 const crowd = { n: 0, mesh: null, pos: [], heads: [] };
 const school = { n: 0, mesh: null, f: [] };
+let golden, carousel, counter;
 const beltItems = [];
 const rain = [];   // 人群头上的「肉雨」
 export const emo = [];   // 头顶表情（UI 层画）：{ kind, p:[x,y,z], t0, dur }
@@ -55,7 +56,10 @@ export function build(protos, tex) {
   hero.fish = new Stack(() => { const f = fwdOf(hero.heading), b = backD(); return [hero.p[0] - f[0] * b, backY(), hero.p[1] - f[1] * b, hero.heading]; }, SIZE.fish.thick, { sway: hero.sway });
   hero.hold = [0.45, 0.8];   // 手捧的位置（离身体中心往前多远、底多高），每帧按手腕骨骼更新
   hero.pack = new Stack(() => holdBase(hero), SIZE.pack.h, { sway: hero.sway });
-  const bills = new Stack(() => { const f = fwdOf(hero.heading), back = backD() + (hero.fish.n ? 0.38 : 0); return [hero.p[0] - f[0] * back, backY(), hero.p[1] - f[1] * back, hero.heading]; }, SIZE.cash.h * 1.02, { sway: hero.sway });
+  const bills = new Stack(() => {
+    const f = fwdOf(hero.heading), back = backD() + (hero.fish.n ? (T.cashOffset ?? 0.38) : 0);
+    return [hero.p[0] - f[0] * back, backY(), hero.p[1] - f[1] * back, hero.heading];
+  }, SIZE.cash.h * 1.02, { sway: hero.sway });
   hero.cash = createWallet(bills, T.billDisplay, (p, opt) => new Item('cash', p, opt),
     () => play('coin', { vol: 0.45, gap: 0.03 }));
   // 厨师
@@ -66,13 +70,13 @@ export function build(protos, tex) {
   outStack = new Stack(() => [L.outStack[0][0], top, L.outStack[0][1], Math.PI / 2], SIZE.pack.h, { cols: [[0, 0], [0, L.outStack[1][1] - L.outStack[0][1]]] });
   // 地块
   for (const id of ORDER) { const d = L.pads[id]; tiles[id] = new Tile(id, d.c, d.price, d.icon, [d.c[0] - 0.5, d.c[1] - 0.866]); }
-  tiles.hire.show(0);
+  tiles[ORDER[0]].show(0);
   // 交接区圆圈
   const fishIcon = iconTex((g) => { g.save(); g.translate(64, 64); g.rotate(-0.4); g.fillStyle = 'rgba(255,255,255,0.75)'; g.beginPath(); g.ellipse(0, 0, 40, 16, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(34, 0); g.lineTo(56, -16); g.lineTo(56, 16); g.closePath(); g.fill(); g.restore(); });
-  const packIcon = iconTex((g) => { g.globalAlpha = 0.85; g.drawImage(tex.packIconImg, 14, 14, 100, 100); });
+  const packIcon = iconTex((g) => { g.globalAlpha = 0.85; g.drawImage(tex.pickIcon, 14, 14, 100, 100); });
   zones.drop = new Zone(L.dropSpot, 0.85, 0.035, fishIcon, L.intake);
   zones.pick = new Zone(L.pickSpot, 0.85, 0.035, packIcon, L.outStack[0]);
-  stand = new StandBox(L.stand);
+  if (!variant.makeCarousel) stand = new StandBox(L.stand);
   // 渔网
   fanHero = makeFan(); fanFisher = makeFan();
   // 柜台外排队的三个人 + 后面一大片人群
@@ -81,6 +85,14 @@ export function build(protos, tex) {
   buildCrowdActs(P, tex, crowd);
   buildFence(P, emo);
   buildSchool(tex);
+  golden = variant.makeGoldenSchool?.(P.fishGeo, tex.fish);
+  school.catchable = golden ? golden.fish.concat(school.f) : school.f;
+  counter = variant.makeCounter?.(waitingSlot, deliver);
+  if (variant.makeCarousel) {
+    hero.heading = L.startHeading;
+    hero.c.play('carryIdle', 0);
+    carousel = variant.makeCarousel(hero, front, deliver, tex.packIconImg);
+  }
 }
 
 // ------------------------------------------------------------------ 手捧东西：盒子摞的底跟着两只手腕走（手托着最下面一个盒子），不会举在盒子上方、也不会插进胸口
@@ -185,7 +197,7 @@ function updateSchool(t, dt) {
     if (t > f.tt) { f.tx = lerp(R[0] + 0.3, R[1] - 0.3, hash(i * 3.7 + Math.floor(t / 3) * 1.9)); f.tz = lerp(R[2] + 0.3, R[3] - 0.2, hash(i * 5.1 + Math.floor(t / 3) * 2.3)); f.tt = t + 2 + hash(i + t) * 2.5; }
     let dx = f.tx - f.x, dz = f.tz - f.z;
     // 躲开游泳的人（网扫过来鱼会跑，但跑不远）
-    for (const sw of sws) { const ax = f.x - sw[0], az = f.z - sw[1], d = Math.hypot(ax, az); if (d < 1.4) { dx += ax / d * 2.2; dz += az / d * 2.2; } }
+    for (const sw of sws) { const ax = f.x - sw[0], az = f.z - sw[1], d = Math.hypot(ax, az); if (d > 0 && d < 1.4) { dx += ax / d * 2.2; dz += az / d * 2.2; } }
     const want = Math.atan2(dx, dz); f.h += wrapA(want - f.h) * Math.min(1, dt * 2.2);
     f.x += Math.sin(f.h) * f.sp * dt; f.z += Math.cos(f.h) * f.sp * dt;
     f.x = Math.min(R[1], Math.max(R[0], f.x)); f.z = Math.min(R[3], Math.max(R[2], f.z));
@@ -195,23 +207,30 @@ function updateSchool(t, dt) {
   school.mesh.count = n; school.mesh.instanceMatrix.needsUpdate = true;
 }
 const swimmers = () => { const a = []; if (hero.inWater) a.push(hero.p); if (fisher && fisher.inWater) a.push(fisher.p); return a; };
-// 扇形网里最近的一条鱼
+// 10 的金鱼优先，仍须在实际扇形范围内。
 function fishInFan(p, h, R, ang) {
   let best = null, bd = 1e9;
-  for (const f of school.f) {
+  for (const f of school.catchable) {
     if (!f.alive) continue; const dx = f.x - p[0], dz = f.z - p[1], d = Math.hypot(dx, dz);
     if (d > R || d < 0.2) continue; if (Math.abs(wrapA(Math.atan2(dx, dz) - h)) > ang / 2) continue;
-    if (d < bd) { bd = d; best = f; }
+    const score = f.gold ? d - R : d;
+    if (score < bd) { bd = score; best = f; }
   }
   return best;
 }
-function catchFish(f, t) { f.alive = false; f.back = t + 2.5 + hash(t) * 2; return new Item('fish', [f.x, f.y + 0.2, f.z], { ry: f.h - Math.PI / 2 }); }
+function catchFish(f, t) {
+  f.alive = false;
+  f.back = t + 2.5 + hash(t) * 2;
+  if (f.gold) golden.caught(f, t);
+  return new Item(f.gold ? 'goldFish' : 'fish', [f.x, f.y + 0.2, f.z], { ry: f.h - Math.PI / 2, scale: f.gold ? f.scale / 1.38 : 1 });
+}
 
 // ------------------------------------------------------------------ 走路和碰撞
 const blocks = () => { const b = [L.tableBlock]; if (frameMesh) b.push([L.frame[0] - 0.75, L.frame[0] + 0.75, L.frame[1] - 0.6, L.frame[1] + 0.6]); if (beltMesh) b.push([L.belt[0][0] - 0.38, L.belt[0][0] + 0.38, L.belt[0][1], L.belt[1][1]]); return b; };
 const inWalk = (p) => { for (const r of Object.values(L.walk)) if (inRect(p, r)) return true; return false; };
 function walkable(p) {
   if (!inWalk(p)) return false;
+  if (L.grillBlock && inRect(p, L.grillBlock)) return false;
   for (const b of blocks()) if (inRect(p, b)) return false;
   return true;
 }
@@ -228,6 +247,14 @@ export function route(from, to) {
   const a = zone(from), b = zone(to), x = L.gateX, pts = [];
   if (a < b) { if (a === 0) pts.push([x, -4.6]); if (b === 2) pts.push([x, -2.45]); }
   else if (a > b) { if (a === 2) pts.push([x, -2.7]); if (b === 0) pts.push([x, -4.98]); }
+  // 11 的烤炉靠着围栏，松手后从炉后去雇售货员要绕过前角。
+  if (L.grillBlock && b === 2) {
+    const [edge, , near, far] = L.grillBlock;
+    if (to[0] >= edge && to[1] > far && from[1] < far) {
+      if (from[0] >= edge && from[1] < near) pts.push([edge - 0.22, near - 0.15]);
+      pts.push([edge - 0.22, far + 0.15]);
+    }
+  }
   pts.push(to);
   return pts;
 }
@@ -255,11 +282,16 @@ function updateHero(t, dt, auto) {
     const p0 = [...h.p];
     const tg = G.target;
     if (tg.kind === 'fish' && h.inWater) {   // 在塘里：朝鱼多的地方慢慢游，扇形扫过去
-      const f = nearestFish(h.p); if (f) { const d = Math.hypot(f.x - h.p[0], f.z - h.p[1]); if (d > 1.3) { const vx = (f.x - h.p[0]) / d * sp * 0.75, vz = (f.z - h.p[1]) / d * sp * 0.75; moveChar(h, vx, vz, dt); } else h.heading += wrapA(Math.atan2(f.x - h.p[0], f.z - h.p[1]) - h.heading) * Math.min(1, dt * 5); }
+      const f = (golden && nearestFish(h.p, golden.fish)) || nearestFish(h.p);
+      if (f) {
+        const dx = f.x - h.p[0], dz = f.z - h.p[1], d = Math.hypot(dx, dz);
+        if (d > 1.3) moveChar(h, dx / d * sp * 0.75, dz / d * sp * 0.75, dt);
+        else h.heading += wrapA(Math.atan2(dx, dz) - h.heading) * Math.min(1, dt * 5);
+      }
     } else steer(h, tg.p, sp, dt, tg.r || 0.15);
     h.vel = [(h.p[0] - p0[0]) / dt, (h.p[1] - p0[1]) / dt]; moving = Math.hypot(...h.vel) > 0.3;
     if (moving) h.heading += wrapA(Math.atan2(h.vel[0], h.vel[1]) - h.heading) * Math.min(1, dt * 12);
-  }
+  } else h.vel = [0, 0];
   // 入水 / 上岸
   const wasIn = h.inWater; h.inWater = wet(h.p[0], h.p[1]);
   if (h.inWater && !wasIn) { splash(h.p, t, 2.0); play('wet', { vol: 0.8 }); h.divedT = t; report(2004); }
@@ -273,16 +305,24 @@ function updateHero(t, dt, auto) {
   const y = h.inWater ? SWIM_Y : yOf(h.p[0], h.p[1]);
   swimTilt(h.c, h.inWater, dt);
   h.c.obj.position.set(h.p[0], lerp(h.c.obj.position.y, y, Math.min(1, dt * 12)), h.p[1]); h.c.obj.rotation.y = h.heading; h.c.update(dt); updateHold(h, dt);
+  if (G.ended) { fanHero.visible = false; return; }
   // 捕鱼
   const cap = heroCap();
-  fanHero.visible = h.inWater && !G.ended;
+  fanHero.visible = h.inWater && !h.pack.n;
   if (fanHero.visible) {
     const sw = input.active && (input.vx || input.vz) ? 0 : Math.sin(t * 2.4) * 0.3, R = T.netR;
     fanHero.position.set(h.p[0], WATER_Y + 0.07, h.p[1]); fanHero.rotation.y = h.heading + sw; fanHero.scale.setScalar(R);
     fanHero.material.uniforms.uA.value = h.fish.n < cap.fish ? 1 : 0.35; fanHero.material.uniforms.uT.value = t;
     if (h.fish.n < cap.fish && h.pack.n === 0 && t >= (h.nx.catch || 0) && t - h.divedT > 0.35) {
-      const f = fishInFan(h.p, h.heading + sw, R, T.netAng);
-      if (f) { const it = catchFish(f, t); h.fish.add(it, 0.42, 1.5); h.nx.catch = t + T.catchDt; h.actT = t; play('pop', { vol: 0.55, gap: 0.05, rate: 0.9 + 0.2 * hash(t) }); if (!G.firstCatch) { G.firstCatch = true; report(2002); } }
+      for (let i = 0; i < (T.haul ?? 1) && h.fish.n < cap.fish; i++) {
+        const f = fishInFan(h.p, h.heading + sw, R, T.netAng);
+        if (!f) break;
+        const it = catchFish(f, t);
+        h.fish.add(it, 0.42 + i * 0.09, 1.5 + i * 0.36);
+        h.nx.catch = t + T.catchDt; h.actT = t;
+        if (!i) play('pop', { vol: 0.55, gap: 0.05, rate: 0.9 + 0.2 * hash(t) });
+        if (!G.firstCatch) { G.firstCatch = true; report(2002); }
+      }
     }
     if (h.fish.n >= cap.fish) markFull(t);
   }
@@ -296,53 +336,71 @@ function updateHero(t, dt, auto) {
     if (h.pack.n >= cap.pack) markFull(t);
   }
   // 从鱼框拿鱼（没传送带的时候）
-  if (frameStack && !G.unlocked.belt && !h.pack.n && dist(h.p, L.frame) < 1.7 && frameStack.n && h.fish.n < cap.fish && t >= (h.nx.frame || 0)) {
+  const atFrame = frameStack && !G.unlocked.belt && !h.pack.n && dist(h.p, L.frame) < 1.7 && h.fish.n < cap.fish;
+  if (atFrame && (!auto || G.target?.kind === 'frame') && frameStack.n && t >= (h.nx.frame || 0)) {
     const it = frameStack.pop(); h.fish.add(it, 0.3, 1.0); h.nx.frame = t + T.pickDt * 0.7; h.actT = t; play('pop', { vol: 0.4, gap: 0.05 });
     if (h.fish.n >= cap.fish) markFull(t);
   }
-  // 柜台只负责送货
-  const inStand = inRect(h.p, L.stand, 0.1);
-  stand.update(dt, inStand && h.pack.n > 0);
-  if (inStand) serveFrom(h, t);
+  // 11 的唯一投料点在烤炉旁，回转台只接收烤炉送来的寿司。
+  const inStand = carousel ? carousel.grill.near(h.p) : inRect(h.p, L.stand, 0.1);
+  const serving = inStand && h.pack.n > 0;
+  if (carousel) carousel.grill.showZone(t, dt, serving, G.target?.kind === 'grill');
+  else stand.update(dt, serving);
+  if (serving) serveFrom(h, t);
   // 付钱
   for (const id of ORDER) {
     const tl = tiles[id]; tl.on = false;
     if (!tl.visible || tl.done) continue;
     const on = dist(h.p, tl.c) < 0.8; tl.on = on && h.cash.n > 0;
     if (on && !G.ended && h.cash.n && t >= (h.nx.pay || 0) && tl.left > 0) {
-      const it = h.cash.pop(); tl.left -= T.billVal; h.nx.pay = t + T.payDt; h.actT = t;
+      const it = h.cash.pop(); tl.left -= T.billVal;
+      // 大额地块连续支付时沿用上一次的预计时间，避免每捆都损失不足一帧的余量。
+      const due = h.nx.pay ?? 0;
+      h.nx.pay = ((golden || carousel) && t - due < dt + 1e-6 ? due : t) + T.payDt;
+      h.actT = t;
       it.goto(() => [tl.c[0], 0.08, tl.c[1], 0], 0.32, 1.0, (x) => { x.kill(); });
       play('pay', { vol: 0.5, gap: 0.035 });
       if (tl.left <= 0) unlock(id, t);
     }
   }
   // 站在功能区里、东西还在来（鱼在网里、货在做、顾客在走过来）：等货也算在干活，main.js 不把这段当成停手
-  h.wait = !G.ended && ((h.inWater && h.fish.n < cap.fish)
+  const waiting = (h.inWater && !h.pack.n && h.fish.n < cap.fish)
+    || atFrame || (h.cash.pending && ORDER.some(id => tiles[id].visible && !tiles[id].done && dist(h.p, tiles[id].c) < 0.8))
     || (!h.fish.n && dist(h.p, L.pickSpot) < 0.95 && h.pack.n < cap.pack && (outStack.n > 0 || intake.n > 0 || t < chef.busy))
-    || (inStand && (h.pack.n > 0 || h.cash.pending > 0 || front.some(cu => cu.inFly))));
+    || (inStand && (h.pack.n > 0 || carousel?.grill.n || h.cash.pending > 0 || front.some(cu => cu.inFly)));
+  if (waiting && !h.wait) h.waitT = t;
+  h.wait = !!waiting;
 }
-function nearestFish(p) { let b = null, bd = 1e9; for (const f of school.f) { if (!f.alive) continue; const d = Math.hypot(f.x - p[0], f.z - p[1]); if (d < bd) { bd = d; b = f; } } return b; }
+function nearestFish(p, fish = school.f) { let b = null, bd = 1e9; for (const f of fish) { if (!f.alive) continue; const d = Math.hypot(f.x - p[0], f.z - p[1]); if (d < bd) { bd = d; b = f; } } return b; }
 function markFull(t) { if (t - hero.full > 1.6) { hero.full = t; play('warn', { vol: 0.4 }); } }
 
 // 把身上的货送给排队的人：盒子越过柜台飞到人头上；每送一盒，顾客直接付给主角，人群里也落一盒（肉雨）
 function serveFrom(e, t) {
   if (G.ended || !e.pack.n || t < (e.nx.serve || 0)) return;
+  if (counter) return counter.load(e, t);
+  if (carousel) return carousel.grill.load(e, t, T.grillDt);
   const cu = waitingSlot(); if (!cu) return;
-  const it = e.pack.pop(); cu.inFly++; e.nx.serve = t + T.serveDt; e.actT = t;
+  e.nx.serve = t + T.serveDt; e.actT = t;
+  deliver(e.pack.pop(), cu, t);
+}
+function deliver(it, cu, t) {
+  cu.inFly++;
   const i = cu.head.items.length; cu.head.items.push(it);
   it.goto(cu.head.slot(i), 0.42, 1.7, () => {
-    cu.inFly--; cu.got++; cu.lastGot = t; play('box', { vol: 0.35, gap: 0.09 });
+    cu.inFly--;
+    if (G.ended) return;
+    cu.got++; cu.lastGot = G.t; play('box', { vol: 0.35, gap: 0.09 });
     hero.cash.receive([cu.p[0], 1.2, cu.p[1] - 0.4], T.packPrice / T.billVal);
-    rainOnCrowd(t);
+    rainOnCrowd(t, it.type);
   });
   play('whoosh', { vol: 0.35, gap: 0.1 });
 }
-function rainOnCrowd(t) {
+function rainOnCrowd(t, dish) {
   // 画面里能看到的人群里随机挑一两个人，头上落一盒，冒笑脸 / 爱心眼
   for (let k = 0; k < 2; k++) {
     const j = Math.floor(hash(t * 13.1 + k * 7.7) * crowd.n), h = crowd.heads[j];
     if (rain.some((r) => r.j === j) || h[2] > L.front[0][1] + 5) continue;
-    const it = new Item('pack', [L.counter.x0 + (L.counter.x1 - L.counter.x0) * hash(t + k), 1.0, L.counter.z]);
+    const it = new Item(dish, [L.counter.x0 + (L.counter.x1 - L.counter.x0) * hash(t + k), 1.0, L.counter.z]);
     it.goto(() => [h[0], h[1] + 0.06, h[2], 0.4], 0.5 + hash(t * 3 + k) * 0.2, 2.2);
     rain.push({ j, it, t0: t });
     emo.push({ kind: hash(t * 7 + k) < 0.6 ? 'smile1' : 'heart1', p: [h[0], h[1] + 0.6, h[2]], t0: t + 0.5, dur: 1.3 });
@@ -354,12 +412,17 @@ function updateRain(t) {
 
 // ------------------------------------------------------------------ 加工台（厨师）
 function updateChef(t, dt) {
-  if (intake.n && outStack.n < 24 && t >= (chef.next || 0)) {
+  const yields = intake.items[intake.n - 1]?.type === 'goldFish' ? T.goldYield : 1;
+  if (intake.n && outStack.n + yields <= 24 && t >= (chef.next || 0)) {
     const f = intake.pop(); chef.next = t + T.cutDt; chef.busy = t + 0.8;
+    chef.cutting = yields;
     f.goto(() => [L.cutSpot[0], L.table.top + 0.05, L.cutSpot[1], Math.PI / 2], 0.14, 0.25, (x) => {
+      chef.cutting = 0;
       x.kill(); puff([L.cutSpot[0], L.table.top + 0.25, L.cutSpot[1]], t, 0.6); play('chopW', { vol: 0.45, gap: 0.12 });
-      const p = new Item('pack', [L.cutSpot[0], L.table.top, L.cutSpot[1]], { pop: true, ry: Math.PI / 2 });
-      outStack.add(p, 0.26, 0.6);
+      for (let i = 0; i < yields; i++) {
+        const p = new Item(variant.filletParts ? 'fillet' : 'pack', [L.cutSpot[0], L.table.top, L.cutSpot[1]], { pop: true, ry: Math.PI / 2 });
+        outStack.add(p, 0.26 + i * 0.08, 0.6 + i * 0.36);
+      }
     });
   }
   chef.play(t < chef.busy ? 'cut' : 'idle', 0.2, 1.6); chef.update(dt);
@@ -368,8 +431,10 @@ function updateChef(t, dt) {
 // ------------------------------------------------------------------ 解锁
 function unlock(id, t) {
   const tl = tiles[id]; tl.done = true; G.unlocked[id] = t; console.log('[flow] unlock ' + id + ' t=' + t.toFixed(1) + ' served=' + G.served); flash(tl.c, t); play('bell', { vol: 0.8 }); play('full', { vol: 0.5 });
-  report({ hire: 1008, belt: 1009, staff: 1010 }[id]); report({ hire: 2006, belt: 2007, staff: 2008 }[id]);
-  const nxt = ORDER[ORDER.indexOf(id) + 1]; if (nxt) tiles[nxt].showAt = t + 0.7;
+  const index = ORDER.indexOf(id), nxt = ORDER[index + 1];
+  report(1008 + index); report({ hire: 2006, belt: 2007, staff: 2008 }[id]);
+  if (nxt) tiles[nxt].showAt = t + 0.7;
+  else G.endAt = t + T.endAfter;
   if (id === 'hire') {
     // 渔工从地块上直接出现（同事：人从地贴处直接出现），跑出院门跳进塘里撒网；左边冒出鱼框
     fisher = { c: makeChar(P.hero, P.fisherTex), p: [...tl.c], vel: [0, 0], heading: 0, inWater: false, nx: {}, spot: [2.0, -7.2], t0: t };
@@ -382,7 +447,6 @@ function unlock(id, t) {
     helper = { c: makeChar(P.hero, P.fisherTex), p: [...tl.c], vel: [0, 0], heading: Math.PI, nx: {}, t0: t, state: 'toPick' };
     helper.hold = [0.45, 0.8]; helper.pack = new Stack(() => holdBase(helper), SIZE.pack.h);
     helper.c.obj.scale.setScalar(0.001); scene.add(helper.c.obj);
-    G.endAt = t + T.endAfter;
   }
 }
 function makeFrame() {
@@ -432,21 +496,32 @@ function updateWorkers(t, dt) {
       const t0 = t + 0.45, a = L.belt[0], b = L.belt[1];
       it.goto(() => [a[0], beltY(0) + 0.15, a[1], 0], 0.45, 0.8);
       beltItems.push({ it, t0 });
-      it._belt = (tt) => { const k = clamp01((tt - t0) / 2.2); return [a[0], beltY(k) + 0.15, lerp(a[1], b[1], k), 0]; };
+      it._belt = (tt) => { const k = clamp01((tt - t0) / (T.beltTravel ?? 2.2)); return [a[0], beltY(k) + 0.15, lerp(a[1], b[1], k), 0]; };
     }
     for (let i = beltItems.length - 1; i >= 0; i--) {
       const bi = beltItems[i];
       if (t >= bi.t0 && !bi.on) { bi.on = true; bi.it.stick(() => bi.it._belt(G.t)); }
-      if (bi.on && t - bi.t0 >= 2.2) { beltItems.splice(i, 1); intake.add(bi.it, 0.25, 0.5); }
+      if (bi.on && t - bi.t0 >= (T.beltTravel ?? 2.2)) { beltItems.splice(i, 1); intake.add(bi.it, 0.25, 0.5); }
     }
   }
   if (helper) {
     const hp = helper, k = backOut((t - hp.t0) / 0.3); hp.c.obj.scale.setScalar(Math.max(0.001, k));
-    const tgt = hp.state === 'toPick' ? [L.pickSpot[0] + 0.25, L.pickSpot[1] + 0.35] : [L.stand[1] - 0.2, (L.stand[2] + L.stand[3]) / 2];
-    const p0 = [...hp.p]; const going = steer(hp, tgt, T.walk * 0.9, dt, 0.2);
+    const pick = L.staffPick ?? [L.pickSpot[0] + 0.25, L.pickSpot[1] + 0.35];
+    const tgt = hp.state === 'toPick' ? pick : carousel ? L.grillSpot : [L.stand[1] - 0.2, (L.stand[2] + L.stand[3]) / 2];
+    const p0 = [...hp.p]; const going = steer(hp, tgt, T.staffSpeed ?? T.walk * 0.9, dt, 0.2);
     const vx = (hp.p[0] - p0[0]) / dt, vz = (hp.p[1] - p0[1]) / dt; const mv = Math.hypot(vx, vz) > 0.2; if (mv) hp.heading += wrapA(Math.atan2(vx, vz) - hp.heading) * Math.min(1, dt * 10);
-    if (hp.state === 'toPick' && !going) { if (outStack.n && hp.pack.n < 10 && t >= (hp.nx.pick || 0)) { hp.pack.add(outStack.pop(), 0.28, 0.9); hp.nx.pick = t + T.pickDt; } if (hp.pack.n >= 10 || (hp.pack.n >= 4 && !outStack.n)) hp.state = 'toStand'; }
-    if (hp.state === 'toStand' && !going) { serveFrom(hp, t); if (!hp.pack.n) hp.state = 'toPick'; }
+    if (hp.state === 'toPick' && !going) {
+      const cap = T.staffCap ?? 10;
+      if (outStack.n && hp.pack.n < cap && t >= (hp.nx.pick || 0)) {
+        hp.pack.add(outStack.pop(), 0.28, 0.9);
+        hp.nx.pick = t + T.pickDt;
+      }
+      // 最后剩一两盒也要卖完。到柜台才出货，不能在取货当帧跨过院子给顾客。
+      if (hp.pack.n >= cap || (hp.pack.n && !outStack.n && (hp.pack.n >= 4 || t >= chef.busy))) hp.state = 'toStand';
+    } else if (hp.state === 'toStand' && !going) {
+      serveFrom(hp, t);
+      if (!hp.pack.n) hp.state = 'toPick';
+    }
     hp.c.play(hp.pack.n ? (mv ? 'carry' : 'carryIdle') : (mv ? 'run' : 'idle'), 0.15); hp.c.obj.position.set(hp.p[0], 0, hp.p[1]); hp.c.obj.rotation.y = hp.heading; hp.c.update(dt); updateHold(hp, dt);
   }
 }
@@ -455,24 +530,35 @@ function updateWorkers(t, dt) {
 function nextTile() { for (const id of ORDER) { const tl = tiles[id]; if (tl.visible && !tl.done) return tl; } return null; }
 export function chooseTarget() {
   const h = hero, cap = heroCap(), tl = nextTile(), standC = [(L.stand[0] + L.stand[1]) / 2, (L.stand[2] + L.stand[3]) / 2];
-  if (G.ended) return null;
+  if (G.ended || (G.endAt < Infinity && (golden || carousel))) return null;
+  if (helper && L.playerStandX != null) standC[0] = L.playerStandX;
   // 最后一盒已送出就能规划下一段路，真正扣款仍只用已到账的钞票。
-  const money = (h.cash.n + h.cash.pending) * T.billVal + front.reduce((sum, cu) => sum + cu.inFly, 0) * T.packPrice;
+  const dispatched = front.reduce((sum, cu) => sum + cu.inFly * T.packPrice, 0);
+  const money = (h.cash.n + h.cash.pending) * T.billVal + dispatched + (carousel?.value || 0) + (counter?.value || 0);
   if (tl && !h.pack.n && money >= tl.left) return { kind: 'tile', p: tl.c, r: 0.15 };
   if (h.fish.n) {
     if (h.inWater && h.fish.n < cap.fish) return { kind: 'fish', p: [h.p[0], h.p[1]], y: WATER_Y, r: 9 };
-    if (!h.inWater && frameStack && frameStack.n && !G.unlocked.belt && h.fish.n < cap.fish && dist(h.p, L.frame) < 2.2) return { kind: 'frame', p: [L.frame[0] + 1.0, L.frame[1] + 0.2], r: 0.2 };
+    // 新雇渔工时鱼筐常在 0、1 条之间切换。持续补货就接满，避免拿一条便折返。
+    if (!h.inWater && frameStack && (frameStack.n || fisher.inWater) && !G.unlocked.belt && h.fish.n < cap.fish && dist(h.p, L.frame) < 2.2) return { kind: 'frame', p: [L.frame[0] + 1.0, L.frame[1] + 0.2], r: 0.2 };
     return { kind: 'drop', p: L.dropSpot, r: 0.2 };
   }
   if (h.pack.n) {
-    const atStand = inRect(h.p, L.stand, 0.1), atPick = dist(h.p, L.pickSpot) < 0.95;
-    if (atStand) return { kind: 'stand', p: standC, r: 0.3 };   // 到了柜台就送完再走
+    const delivering = carousel ? carousel.grill.near(h.p) || G.target?.kind === 'grill' : inRect(h.p, L.stand, 0.1);
+    const atPick = dist(h.p, L.pickSpot) < 0.95;
     const enough = tl && money + h.pack.n * T.packPrice >= tl.left;
     const cooking = atPick && (intake.n || beltItems.length || chef.busy > G.t);
-    if (enough || h.pack.n >= cap.pack || (!outStack.n && !cooking)) return { kind: 'stand', p: standC, r: 0.3 };
+    if (delivering || enough || h.pack.n >= cap.pack || (!outStack.n && !cooking)) {
+      return carousel ? { kind: 'grill', p: L.grillSpot, r: 0.18 } : { kind: 'stand', p: standC, r: 0.3 };
+    }
     return { kind: 'pick', p: L.pickSpot, r: 0.2 };
   }
-  if (outStack.n || intake.n || chef.busy > G.t) return { kind: 'pick', p: L.pickSpot, r: 0.2 };
+  if (helper && golden) {
+    // 10 先雇售货员。够钱后直接去付款，货还在厨房时主角一起送，缺原料才再下塘。
+    const selling = money + helper.pack.n * T.packPrice;
+    if (tl && selling >= tl.left) return { kind: 'tile', p: tl.c, r: 0.15 };
+    const cooking = intake.items.reduce((n, it) => n + (it.type === 'goldFish' ? T.goldYield : 1), chef.cutting || 0);
+    if (tl && selling + (cooking + outStack.n) * T.packPrice >= tl.left) return { kind: 'pick', p: L.pickSpot, r: 0.2 };
+  } else if (outStack.n || intake.n || chef.busy > G.t) return { kind: 'pick', p: L.pickSpot, r: 0.2 };
   if (G.unlocked.belt) return { kind: 'pick', p: L.pickSpot, r: 0.2 };
   if (frameStack) return { kind: 'frame', p: [L.frame[0] + 1.0, L.frame[1] + 0.2], r: 0.2 };
   return { kind: 'fish', p: FISH_SPOT, y: WATER_Y, r: 0.6 };   // 固定的下网点（栈桥前面），引导圈不跟着鱼跳；下了水再去追鱼
@@ -484,12 +570,17 @@ export function update(t, dt, auto) {
   for (const id of ORDER) { const tl = tiles[id]; if (tl.showAt !== undefined && t >= tl.showAt && !tl.visible) { tl.show(t); play('pop', { vol: 0.6 }); } tl.update(t); }
   G.target = chooseTarget();
   updateHero(t, dt, auto);
-  updateChef(t, dt);
-  updateWorkers(t, dt);
+  if (!G.ended) {
+    updateChef(t, dt);
+    updateWorkers(t, dt);
+    counter?.update(t);
+    carousel?.update(t);
+  }
   updateCustomers(t, dt);
   updateFence(t, dt);
   updateCrowdActs(t);
   updateSchool(t, dt);
+  golden?.update(t);
   updateRain(t);
   updateItems(t);
   updateFx(t);
@@ -501,7 +592,16 @@ export function update(t, dt, auto) {
   updatePath(t, dt, pts, yOf, !!tg && !(tg.kind === 'fish' && hero.inWater) && !G.ended);
   for (let i = emo.length - 1; i >= 0; i--) if (t > emo[i].t0 + emo[i].dur) emo.splice(i, 1);
 }
-export const state = () => ({ hero, front, crowd, tiles, outStack, intake, frameStack, school });
+export const state = () => ({ hero, front, crowd, tiles, outStack, intake, frameStack, school, golden, carousel, counter, helper, fisher, beltItems });
 // 玩家站在功能区干活（刚拿 / 放 / 付过东西，或者在等货）：main.js 拿它推迟「停手 2.5 秒自动玩」。等货最多算 T.busyWait 秒，站着不动等不来就照常接手
-export function busy(t) { const h = hero; return !G.ended && (t - h.actT < T.busyGap || (h.wait && t - h.actT < T.busyWait)); }
-export function heroFocus() { return [hero.p[0], hero.inWater ? WATER_Y : 0.9, hero.p[1]]; }
+export function busy(t) { const h = hero; return !G.ended && (t - h.actT < T.busyGap || (h.wait && t - Math.max(h.waitT, h.actT) < T.busyWait)); }
+export function heroFocus() {
+  const focus = [hero.p[0], hero.inWater ? WATER_Y : 0.9, hero.p[1]];
+  if (L.introFocus && G.t < T.start + 0.85) {
+    const k = Math.max(smooth((G.t - T.start) / 0.85), smooth(dist(hero.p, L.start) / 2.6));
+    return focus.map((v, i) => lerp(L.introFocus[i], v, k));
+  }
+  // 11 最后一笔付款期间仍看得到回转台取餐，随后看售货员接手补货。
+  if (L.staffFocus && (helper || (G.unlocked.belt && G.target?.kind === 'tile' && !input.active))) return L.staffFocus;
+  return focus;
+}

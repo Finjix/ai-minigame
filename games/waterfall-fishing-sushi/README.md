@@ -2,6 +2,10 @@
 
 [瀑布捞鱼](../waterfall-fishing/README.md) 的换皮：沿用原有生产和升级数值，更新了手动操控和收款方式。画面采用寿司版卡通工程 `V17寿司版_工程包_1111`（成片 `参考/V17寿司版_1080_带落版.mp4`）的风格。
 
+## 同系列版本
+
+05 的主循环也供[试玩 10](../waterfall-fishing-sushi-10/README.md)和[试玩 11](../waterfall-fishing-sushi-11/README.md)使用。05 保留原来的切鱼装寿司流程。10 加入金鱼和柜台加热，11 使用独立烤炉和回转台。版本差异由各自的入口和配置启用。修改共用逻辑后按[已有游戏迭代流程](../../docs/video-to-minigame.md#基于已有游戏迭代)回归。
+
 ## 和写实版不一样的地方
 
 | 项 | 写实版 `waterfall-fishing` | 寿司版 `waterfall-fishing-sushi` |

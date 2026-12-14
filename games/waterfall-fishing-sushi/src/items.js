@@ -28,7 +28,7 @@ export function bakedGeo(o) {
   if (o.geometry.index) g.setIndex(o.geometry.index.clone());
   g.applyMatrix4(o.matrixWorld); g.computeBoundingSphere(); return g;
 }
-export function initItems(models, tx) {
+export function initItems(models, tx, filletParts) {
   const geoOf = (g) => { const out = []; g.scene.traverse((o) => { if (o.isMesh) out.push([bakedGeo(o), o.material.name, o]); }); return out; };
   const fish = geoOf(models.fish)[0];
   const fishMat = realLook(new THREE.MeshLambertMaterial({ map: tx.fish }), { k: 1.15 });
@@ -39,7 +39,22 @@ export function initItems(models, tx) {
   const cs = geoOf(models.cash)[0];
   const cashMat = realLook(new THREE.MeshLambertMaterial({ map: tx.cash, emissive: 0x0a2a04 }), { k: 1.1 });
   pools = { fish: new Pool([[fish[0], fishMat]], 420), pack: new Pool(packParts, 420), cash: new Pool([[cs[0], cashMat]], 420) };
+  pools.fish.onSide = true;
+  if (filletParts) {
+    const geometry = name => pk.find(([, key]) => key === name)[0];
+    const parts = filletParts(geometry('pack_box'), geometry('pack_food'), tx.packFood);
+    pools.fillet = new Pool(parts, 200);
+    // 加热时取下盘子，炉面高度从鱼片底部算起。
+    const [slices, mat] = parts[1];
+    pools.slice = new Pool([[slices.clone().translate(0, -0.078, 0), mat]], 8);
+  }
   return { fishGeo: fish[0], fishMat };
+}
+
+// 特殊鱼沿用普通鱼的物品轨迹和堆叠姿态，只替换网格与材质。
+export function registerFish(type, geo, mat, max) {
+  pools[type] = new Pool([[geo, mat]], max);
+  pools[type].onSide = true;
 }
 
 // ------------------------------------------------------------------ 物品
@@ -53,7 +68,7 @@ export class Item {
   }
   // 飞到槽 slotFn()（每帧求值，目标会动）；dur 秒；h 弧高
   goto(slotFn, dur = 0.35, h = 1.2, onArrive = null) {
-    this.fly = { from: [...this.p], ry0: this.ry, t0: NOW, dur, h, onArrive };
+    this.fly = { from: [...this.p], ry0: this.ry, t0: NOW, dur, h, onArrive, scale0: this.scale };
     this.slot = slotFn;
   }
   stick(slotFn) { this.slot = slotFn; this.fly = null; }
@@ -69,6 +84,7 @@ export function updateItems(t) {
     const s = it.slot ? it.slot() : null;
     if (it.fly && s) {
       const k = clamp01((t - it.fly.t0) / it.fly.dur);
+      if (it.fly.scale0 !== 1 && pools[it.type].onSide) it.scale = lerp(it.fly.scale0, 1, smooth(k));
       arc(tmp, it.fly.from, s, it.fly.h, smooth(k) * 0.35 + k * 0.65);
       it.p[0] = tmp[0]; it.p[1] = tmp[1]; it.p[2] = tmp[2];
       it.ry = lerp(it.fly.ry0, s[3] ?? 0, k); it.rx = Math.sin(Math.PI * k) * 0.9 * it.spin;
@@ -78,7 +94,7 @@ export function updateItems(t) {
     const pk = it.pop >= 0 ? Math.min(1, 0.2 + 0.8 * ((t - it.pop) / 0.22)) : 1;
     let sc = it.scale * pk;
     _p.set(it.p[0], it.p[1], it.p[2]);
-    if (it.type === 'fish') _e.set(Math.PI / 2 + it.rx, it.ry, 0, 'YXZ');   // 侧躺：绕头尾轴转 90°，头朝 ry
+    if (pools[it.type].onSide) _e.set(Math.PI / 2 + it.rx, it.ry, 0, 'YXZ');   // 侧躺：绕头尾轴转 90°，头朝 ry
     else _e.set(it.rx, it.ry, 0, 'YXZ');
     _q.setFromEuler(_e); _s.set(sc, sc, sc);
     _m.compose(_p, _q, _s);
