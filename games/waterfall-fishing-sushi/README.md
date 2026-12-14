@@ -13,7 +13,7 @@
 | 加载页封面 `ui/cover.jpg` | 写实成片 | 寿司版成片第 9 秒的帧，糊化 |
 | 声音 | 共用音效 + 写实版配乐 | 音效、结束音照搬；配乐换成寿司版成片的 `music_D` 前 27.1 秒（降 5.1 dB 和写实版一样响，最后 1 秒淡出，`audio.json` 的 `loop` 改成 0.05–26.6） |
 
-游戏里的人物是 Lambert 光照，没有源工程的卡通分层光和描边（底图里静止的东西有描边）。试玩 AppID `wxbfa4801cafec04ad`（2026-12-01 建，开发版本 1.0.0），重传照 [tryplay-upload.md](../../docs/tryplay-upload.md)。
+游戏里的人物是 Lambert 光照，没有源工程的卡通分层光和描边（底图里静止的东西有描边）。试玩 AppID `wxbfa4801cafec04ad`（2026-12-14 上传开发版 1.0.2），重传照 [tryplay-upload.md](../../docs/tryplay-upload.md)。
 
 ### 重新烘焙（寿司版）
 
@@ -58,7 +58,7 @@ node tools/build.mjs waterfall-fishing-sushi
 ```
 
 浏览器调试：`node tools/serve.mjs` 后打开 `http://localhost:8770/games/waterfall-fishing-sushi/index.html`（`?speed=3` 加速，`?zoom=0.4` 拉近，`?debug=1` 显示状态）。控制台里 `__dbg.paused = true` 定格、`__dbg.look = [x, y, z]` 挪镜头；窗格在后台时加 `?raf=timer`。
-微信：开发者工具导入 `games/waterfall-fishing-sushi/minigame/`（测试号 AppID 已写在 `project.config.json`）。
+微信：开发者工具导入 `games/waterfall-fishing-sushi/minigame/`（试玩 AppID 已写在 `project.config.json`）。
 
 重新烘焙写实版资源（写实版的做法，需要原工程目录，默认 `D:/AI 3D 写实版 工程/20261027_Township换皮_V17写实`，环境变量 `TW_ROOT` 可改）：
 1. `node tools/serve.mjs`，浏览器打开 `/web/bake_env.html?real=1&realset=v2&…`（参数见原工程 README 的 v3b 重渲命令，另加 `realgrain=0&realvig=0`），控制台里 `import('/web/bake_lib.js')` 后用 `BK.frame / BK.applyHide / BK.bakeAll` 出环境；`import('/web/bake_chars.js')` 后用 `BC.exportChar / exportProp / exportCrowd` 出人物和道具。产物写到 `build/waterfall-fishing-sushi/bake/`。

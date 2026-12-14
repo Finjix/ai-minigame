@@ -58,4 +58,4 @@
 ## 开发
 
 浏览器调试：`node tools/serve.mjs` 后打开 `http://localhost:8770/games/dongpo-pork/index.html`（`?speed=3` 加速，`?zoom=0.5` 拉近，`?debug=1` 显示状态，`?log=1` 每次换目标打一行 `[tgt]`）。控制台 `__dbg.paused = true` 定格、`__dbg.look = [x, y, z]` 挪镜头；窗格在后台时加 `?raf=timer`。
-微信：开发者工具导入 `games/dongpo-pork/minigame/`。现在是测试号 `wx75786dc63b21f1bc`，试玩 AppID 还没建（上传时照 [tryplay-upload.md](../../docs/tryplay-upload.md)，名称 BJ-试玩08砂锅东坡肉-有食堂版，关联小游戏无尽冬日 `wxada4175c8b2a9864`）。
+微信开发者工具导入 `games/dongpo-pork/minigame/`。试玩 AppID 为 `wxb987f4231958d5ed`，2026-12-14 上传开发版 1.0.0，关联「无尽冬日」。见[上传记录](../../docs/tryplay-upload.md)。

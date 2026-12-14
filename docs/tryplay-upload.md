@@ -10,11 +10,21 @@
 |---|---|---|---|
 | `waterfall-fishing` | BJ-试玩03瀑布捞鱼 | `wxa1ed39683c61fdc3` | 1.0.4 · 2026-11-30 |
 | `underwater-log` | BJ-试玩04水下巨木 | `wxf9e7f3d2077359a5` | 1.0.5 · 2026-11-30 |
-| `waterfall-fishing-sushi` | BJ-试玩05瀑布捞鱼-寿司版 | `wxbfa4801cafec04ad` | 1.0.0 · 2026-12-01 |
+| `waterfall-fishing-sushi` | BJ-试玩05瀑布捞鱼-寿司版 | `wxbfa4801cafec04ad` | 1.0.2 · 2026-12-14 |
 | `underwater-log-q` | BJ-试玩06水下巨木-Q版 | `wx739dec16ebc28d7a` | 1.0.0 · 2026-12-01 |
 | `icefish-tanghulu` | BJ-试玩07瀑布捕鱼-糖葫芦版 | `wxf96d9d00c0d4b4ae` | 1.0.5 · 2026-12-02 |
+| `dongpo-pork` | BJ-试玩08砂锅东坡肉-有食堂版 | `wxb987f4231958d5ed` | 1.0.0 · 2026-12-14 |
+| `dongpo-pork-nohall` | BJ-试玩09砂锅东坡肉-无食堂版 | `wxe424ba440e408dee` | 1.0.0 · 2026-12-14 |
 
-砂锅东坡肉两版的工程配置仍使用测试号。首次上传前核对平台是否已有同名试玩。糖葫芦版 1.0.5 的历史试玩包 ID 为 `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfoTDLbtL_lDi6CXZj-M`。
+### 2026-12-14 开发版上传记录
+
+| 试玩 | 上传时间 | 包体（字节） | 试玩包 ID |
+|---|---|---:|---|
+| 05 寿司版 1.0.2 | 14:58:10 | 3,994,534 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfvvvGfYvk6VyHClH4WY` |
+| 08 有食堂版 1.0.0 | 14:58:24 | 4,045,269 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfv75zpwgRG5BEcvppUY` |
+| 09 无食堂版 1.0.0 | 14:58:38 | 4,029,962 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSftzjA5kQ7wfFck-ciIU` |
+
+糖葫芦版 1.0.5 的历史试玩包 ID 为 `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfoTDLbtL_lDi6CXZj-M`。
 
 ## 1. 登录并确认关联
 
