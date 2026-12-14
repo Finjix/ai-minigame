@@ -250,7 +250,7 @@ function updateHero(t, dt, auto) {
     const p0 = [...h.p];
     moveManual(h, input, sp, dt, moveChar);
     h.vel = [(h.p[0] - p0[0]) / dt, (h.p[1] - p0[1]) / dt];
-    moving = Math.hypot(...h.vel) > 0.3;
+    moving = Math.hypot(...h.vel) > 0;
   } else if (auto && G.target) {
     const p0 = [...h.p];
     const tg = G.target;

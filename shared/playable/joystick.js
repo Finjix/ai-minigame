@@ -1,5 +1,5 @@
 // 单位为宽 1080 的界面逻辑像素。超出行程后底座跟随手指，缩短反向所需的回划距离。
-const DEAD = 4, RADIUS = 36;
+const RADIUS = 36;
 
 export function createJoystick() {
   return {
@@ -15,9 +15,11 @@ export function createJoystick() {
       const scale = distance > RADIUS ? RADIUS / distance : 1;
       this.dx = dx * scale;
       this.dy = dy * scale;
-      this.x = x - this.dx;
-      this.y = y - this.dy;
-      if (distance <= DEAD) {
+      if (distance > RADIUS) {
+        this.x = x - this.dx;
+        this.y = y - this.dy;
+      }
+      if (distance === 0) {
         this.vx = this.vz = 0;
         return;
       }

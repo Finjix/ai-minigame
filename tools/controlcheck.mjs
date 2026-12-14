@@ -23,11 +23,15 @@ const result = await withPreview(game, '', page => page.evaluate(async () => {
   const error = a => Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 180 / Math.PI;
   const checks = [];
   send('pointerdown');
-  for (const [x, y] of [[3, 0], [-10, 0], [8, -8], [-8, 8]]) {
+  for (const [x, y] of [[0.025, 0], [-1, 0], [0, 0], [3, 0], [-10, 0], [8, -8], [-8, 8]]) {
     const p = project(h.p);
     send('pointermove', x, y);
     await frame();
     const q = project(h.p);
+    if (!x && !y) {
+      if (p[0] !== q[0] || p[1] !== q[1]) throw new Error('摇杆回到原点后仍在移动');
+      continue;
+    }
     const facing = project([h.p[0] + Math.sin(h.heading), h.p[1] + Math.cos(h.heading)]);
     const target = Math.atan2(y, x);
     checks.push({ x, y, moved: p[0] !== q[0] || p[1] !== q[1],

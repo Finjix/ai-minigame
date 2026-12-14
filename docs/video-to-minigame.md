@@ -33,7 +33,7 @@ ffmpeg -i 成片.mp4 -vf fps=1 _ref/film/f_%02d.jpg
 
 按[外壳时间表](../AGENTS.md#试玩外壳)配置 `T`。接入位置可对照[水下巨木入口](../games/underwater-log/src/main.js)。
 
-- **摇杆**复用 [joystick.js](../shared/playable/joystick.js)。按下处为原点，宽 1080 时死区 4、满速半径 36，超出后底座跟随。用相机 R、U 轴反解地面方向，短划按距离平方根给速。手动移动用 `moveManual` 直接转向，沿用游戏的碰撞检测。镜头平移和起停动作要跟上手指，保留自动玩的平滑转向。初始化 `auto: false`、`lastTouch: 0`、`firstTouch: Infinity`。玩家接管过才重设 `autoT`，避免开局引导闪烁。切后台和弹中间页时释放摇杆，仅在按住时更新松手时间。
+- **摇杆**复用 [joystick.js](../shared/playable/joystick.js)。按下处为原点，不设死区，仅在位移为零时停止并跳过归一化。宽 1080 时满速半径 36，超出后底座跟随。用相机 R、U 轴反解地面方向，短划按距离平方根给速。手动移动用 `moveManual` 直接转向，沿用游戏的碰撞检测。镜头平移和起停动作要跟上手指，保留自动玩的平滑转向。初始化 `auto: false`、`lastTouch: 0`、`firstTouch: Infinity`。玩家接管过才重设 `autoT`，避免开局引导闪烁。切后台和弹中间页时释放摇杆，仅在按住时更新松手时间。
 - 主角在**功能区**拿货、放货或付款时，`game.js` 更新 `hero.actT`，在 `updateHero` 末尾标记 `hero.wait`。`busy(t)` 检查最近动作和仍在进行的等待。`updateFlow` 只在玩家松手、尚未恢复自动玩且距 `relT` 未到 `busyMax` 时按忙碌状态刷新 `lastTouch`。满载时只做动画的动作不延长等待。
 - 每个模拟步在 `updateFlow` 后调用 `MID.check(gameT, rt, flow.ended || GM.G.endAt < Infinity)` 判断是否弹出**中间页**。弹出时停止追帧，循环外调用 `MID.update(rt)`。触摸先交给 `MID.touch(x, y, rt)`，界面最后画 `MID.draw(rt)`。
 - 进入**结束页**时停止交互和付款，压暗背景。大 logo 按不透明区域居中，宽 560，按钮宽 600。结束页全屏可点，中间页只认按钮。分别忽略弹出后前 0.5 秒和 0.4 秒的误触。加载失败时微信端用 `autoJump()` 交还平台。

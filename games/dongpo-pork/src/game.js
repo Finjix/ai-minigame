@@ -308,7 +308,8 @@ function updateHero(t, dt, auto) {
   else if (input.active) {
     moveManual(h, input, sp, dt, moveChar);
   } else if (auto && G.target) steer(h, G.target.p, sp, dt, G.target.r || 0.15);
-  h.vel = [(h.p[0] - p0[0]) / dt, (h.p[1] - p0[1]) / dt]; const moving = Math.hypot(...h.vel) > 0.3;
+  h.vel = [(h.p[0] - p0[0]) / dt, (h.p[1] - p0[1]) / dt];
+  const moving = Math.hypot(...h.vel) > (input.active ? 0 : 0.3);
   if (moving && !input.active) h.heading += wrapA(Math.atan2(h.vel[0], h.vel[1]) - h.heading) * Math.min(1, dt * 12);
   const tx = -h.vel[0] * 0.05, tz = -h.vel[1] * 0.05;
   h.sway[0] += (tx - h.sway[0]) * Math.min(1, dt * 6); h.sway[1] += (tz - h.sway[1]) * Math.min(1, dt * 6);
