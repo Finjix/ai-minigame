@@ -2,12 +2,14 @@
 //   生火：背着柴站到生火地贴上，柴一捆捆飞进地贴（36），4 口砂锅点着；后来再投 84，8 口全开
 //   出肉：点着的灶每隔一会儿出一块东坡肉，顺着灶前的出肉带滑到中间、溜进大托盘里堆起来
 //   打包：主角站到托盘东边，肉一块块飞到背上摞起来；走到打包机东侧的白框，肉飞进料斗，打包机一盒盒扎好绳、落到出货台上码成塔
-//   卖货：站到出货台边把礼盒拿到背上，走到柜台后面，礼盒越过柜台飞到排队的人手里，拿到的人冒笑脸、把金块扔到收金垫上
-//   收金：走到收金垫边，金块飞到背上摞起来；投进砍树机地贴（44）：砍树机升级，柴从出柴口一捆捆吐到柴堆上
+//   卖货：站到出货台边把礼盒拿到背上，走到柜台后面，礼盒越过柜台飞到排队的人手里，拿到的人冒笑脸、金块直接飞到主角背上
+//   升级：金块投进砍树机地贴（44）：砍树机升级，柴从出柴口一捆捆吐到柴堆上
 //   传送带：投 58 捆柴，托盘里的肉自己沿传送带进打包机，主角只管搬礼盒
 //   雇人：投 126 金块，帮手出来帮着把礼盒搬到柜台。买完结束
 //   有食堂版：拿到礼盒的人去西边避难所食堂，门口排队、进去坐下吃；无食堂版：拿到就往东南走开
 import * as THREE from 'three';
+import { moveManual } from '../../../shared/playable/joystick.js';
+import { createWallet } from '../../../shared/playable/wallet.js';
 import { L, T, ORDER, SHOW0, NOHALL, CHAR_YAW } from './config.js';
 import { scene, camera, setPatch } from './world.js';
 import { Item, Stack, items, updateItems, SIZE } from './items.js';
@@ -26,7 +28,7 @@ let P = null, hero;
 const tiles = {};
 const front = [], leavers = [], diners = [];
 const stoves = [];
-let tray = null, out = null, goldPile = null, woodPile = null;
+let tray = null, out = null, woodPile = null;
 const packQ = [];            // 进了料斗、等着打包的肉（到了料斗才算）
 let packIn = 0;              // 在飞向料斗路上的
 const fires = [];
@@ -35,7 +37,7 @@ const helpers = [], preHelpers = [];
 export const emo = [];       // 头顶表情（UI 层画）：{ kind, p:[x,y,z], t0, dur }
 const seatOcc = L.hall.seats.map(() => null);
 
-// ------------------------------------------------------------------ 槽位堆：一组固定的位置（托盘里的堆位、出货台的塔、收金垫、柴堆），东西按顺序放、从最后放的拿
+// ------------------------------------------------------------------ 槽位堆：一组固定的位置（托盘里的堆位、出货台的塔、柴堆），东西按顺序放、从最后放的拿
 class Pile {
   constructor(slots) { this.slots = slots; this.items = new Array(slots.length).fill(null); this.n = 0; this.inbound = 0; }
   free() { return this.slots.length - this.n - this.inbound; }
@@ -58,7 +60,12 @@ export function build(protos, tex) {
   hero.wood = new Stack(back(0.42, 0.62), SIZE.wood.h * 0.86, { sway: hero.sway });
   hero.raw = new Stack(back(0.44, 0.78), SIZE.raw.h * 0.98, { sway: hero.sway });
   hero.fin = new Stack(back(0.45, 0.8), SIZE.fin.h * 0.98, { sway: hero.sway });
-  hero.gold = new Stack(() => { const f = fwdOf(hero.heading), d = 0.4 + (hero.wood.n || hero.raw.n || hero.fin.n ? 0.58 : 0); return [hero.p[0] - f[0] * d, 0.6, hero.p[1] - f[1] * d, hero.heading]; }, SIZE.gold.h * 1.02, { sway: hero.sway });
+  // 柴捆和金锭的半深分别约 0.202、0.113 米，同背时留约 6 厘米。
+  const goldWithWood = back(0.80, 0.6), goldWithGoods = back(0.98, 0.6), goldOnly = back(0.4, 0.6);
+  const bars = new Stack(() => hero.wood.n ? goldWithWood() : (hero.raw.n || hero.fin.n) ? goldWithGoods() : goldOnly(),
+    SIZE.gold.h * 1.02, { sway: hero.sway });
+  hero.gold = createWallet(bars, T.goldDisplay, (p, opt) => new Item('gold', p, opt),
+    () => play('goldPick', { vol: 0.25, gap: 0.06 }));
   for (let i = 0; i < T.wood0; i++) hero.wood.put(new Item('wood', [hero.p[0], 1, hero.p[1]]));
   // 灶
   L.stoves.forEach((s, i) => stoves.push({ i, x: s[0], z: s[1], lit: false, next: 0, litT: -9 }));
@@ -77,20 +84,17 @@ export function build(protos, tex) {
   // 出货台：2 × 2 一层，往上码成塔（成片后半段出货台上的礼盒塔）
   const os = []; for (let k = 0; k < T.outCap; k++) { const c = k % 4, l = Math.floor(k / 4); os.push([L.out[0] + (c & 1 ? 0.28 : -0.28), 0.98 + l * SIZE.fin.h, L.out[1] + (c & 2 ? 0.28 : -0.28), 0.1]); }
   out = new Pile(os);
-  // 收金垫：每层 2 × 3 根，一层横一层竖，十字交叉码成金砖垛
-  const gs = []; for (let k = 0; k < 240; k++) { const c = k % 6, l = Math.floor(k / 6), rot = l & 1, a = (c % 3 - 1) * 0.25, b = (Math.floor(c / 3) - 0.5) * 0.5; gs.push([L.pay[0] + (rot ? b : a), 0.05 + l * SIZE.gold.h, L.pay[1] + (rot ? a : b), rot ? Math.PI / 2 : 0]); }
-  goldPile = new Pile(gs);
   // 出柴堆：2 × 3 根一层横着码，往上摞（成片里是矮矮一大堆）
   const ws = []; for (let k = 0; k < T.millCap; k++) { const c = k % 6, l = Math.floor(k / 6); ws.push([L.millPile[0] + (c % 2 - 0.5) * 0.5, 0.02 + l * SIZE.wood.h * 0.9, L.millPile[1] + (Math.floor(c / 2) - 1) * 0.42, Math.PI / 2 + (hash(k) - 0.5) * 0.2]); }
   woodPile = new Pile(ws);
   // 地块
   for (const id of ORDER) { const d = L.pads[id]; tiles[id] = new Tile(id, d.c, d.price, tex.tile[d.tex]); }
   for (const id of SHOW0) tiles[id].show(0);
-  // 站位提示：倒肉的白框、柜台后的白框，取肉 / 取礼盒 / 收金 / 取柴的虚线圈
+  // 站位提示：倒肉的白框、柜台后的白框，取肉 / 取礼盒 / 取柴的虚线圈
   const fr = (c, w, d) => [c[0] - w / 2, c[0] + w / 2, c[1] - d / 2, c[1] + d / 2];
   frames.dump = new StandBox(fr(L.dump, 1.1, 1.1));
   frames.serve = new StandBox(fr(L.serve, 1.3, 0.75));
-  zones.tray = new Zone(L.trayPick, 0.75); zones.pick = new Zone(L.pick, 0.72); zones.pay = new Zone(L.paySpot, 0.72); zones.mill = new Zone(L.millPick, 0.72);
+  zones.tray = new Zone(L.trayPick, 0.75); zones.pick = new Zone(L.pick, 0.72); zones.mill = new Zone(L.millPick, 0.72);
   // 柜台前第一排 7 个人 + 后面一大片人群
   for (let i = 0; i < L.front.length; i++) front.push(newCustomer(i, 0, true));
   const qSkip = (x, z) => (z < 2.0 && x > -2.4 && x < 2.6) || (!NOHALL && z < 2.5 && x < -2.6 && x > -7.2);
@@ -240,15 +244,6 @@ function updateDiners(t, dt) {
   }
 }
 const waitingSlot = () => { let best = null; for (const cu of front) if (cu.state === 'wait' && cu.got + cu.inFly < cu.need) { if (!best || cu.got + cu.inFly < best.got + best.inFly || (cu.got + cu.inFly === best.got + best.inFly && Math.abs(cu.p[0] - hero.p[0]) < Math.abs(best.p[0] - hero.p[0]))) best = cu; } return best; };
-// 拿到一盒：金块从买的人手边扔到收金垫上码起来
-function payGold(cu, t) {
-  for (let k = 0; k < T.boxGold; k++) {
-    if (goldPile.free() <= 0) break;
-    const g = new Item('gold', [cu.p[0], 1.2, cu.p[1] - 0.2], { pop: true });
-    const s0 = t + k * 0.06; g.p = [cu.p[0], 1.2, cu.p[1] - 0.2];
-    goldPile.add(g, 0.55 + k * 0.05, 0.9, () => play('goldDrop', { vol: 0.18, gap: 0.06 })); void s0;
-  }
-}
 function cheerCrowd(t) { for (let k = 0; k < 3; k++) { const j = Math.floor(hash(t * 3.7 + k * 1.3) * crowd.n); crowdAct(j, 'cheer', t + k * 0.08); } }
 
 // ------------------------------------------------------------------ 走路和碰撞
@@ -311,14 +306,13 @@ function updateHero(t, dt, auto) {
   const p0 = [...h.p];
   if (G.ended) { /* 站着 */ }
   else if (input.active) {
-    const l = Math.hypot(input.vx, input.vz);
-    if (l > 0.05) { const vx = input.vx / l * sp * Math.min(1, l), vz = input.vz / l * sp * Math.min(1, l); moveChar(h, vx, vz, dt); h.heading += wrapA(Math.atan2(vx, vz) - h.heading) * Math.min(1, dt * 14); }
+    moveManual(h, input, sp, dt, moveChar);
   } else if (auto && G.target) steer(h, G.target.p, sp, dt, G.target.r || 0.15);
   h.vel = [(h.p[0] - p0[0]) / dt, (h.p[1] - p0[1]) / dt]; const moving = Math.hypot(...h.vel) > 0.3;
   if (moving && !input.active) h.heading += wrapA(Math.atan2(h.vel[0], h.vel[1]) - h.heading) * Math.min(1, dt * 12);
   const tx = -h.vel[0] * 0.05, tz = -h.vel[1] * 0.05;
   h.sway[0] += (tx - h.sway[0]) * Math.min(1, dt * 6); h.sway[1] += (tz - h.sway[1]) * Math.min(1, dt * 6);
-  h.c.play(moving ? (carrying ? 'runCarry' : 'run') : (carrying ? 'idleCarry' : 'idle'), 0.15, moving ? (carrying ? sp / 3.5 : sp / 3.24) : 1);
+  h.c.play(moving ? (carrying ? 'runCarry' : 'run') : (carrying ? 'idleCarry' : 'idle'), input.active ? 0.05 : 0.15, moving ? (carrying ? sp / 3.5 : sp / 3.24) : 1);
   h.c.obj.position.set(h.p[0], 0, h.p[1]); h.c.obj.rotation.y = h.heading; h.c.update(dt);
   if (G.ended) { h.wait = false; return; }
   const at = (q) => dist(h.p, q) < R_;
@@ -338,8 +332,6 @@ function updateHero(t, dt, auto) {
   // 柜台后的白框：卖
   const atServe = inRect(h.p, frames.serve.r, 0.1);
   if (atServe) serveFrom(h, t);
-  // 收金
-  if (at(L.paySpot) && h.gold.n < T.carry.gold && t >= (h.nx.gold || 0)) { const it = goldPile.take(); if (it) { h.gold.add(it, 0.26, 1.0); h.nx.gold = t + T.goldDt; h.actT = t; play('goldPick', { vol: 0.25, gap: 0.06 }); } }
   // 取柴（背着肉、礼盒拿不了）
   if (at(L.millPick) && !h.raw.n && !h.fin.n && h.wood.n < T.carry.wood && t >= (h.nx.wood || 0)) { const it = woodPile.take(); if (it) { h.wood.add(it, 0.28, 1.0); h.nx.wood = t + T.woodDt; h.actT = t; play('woodPick', { vol: 0.3, gap: 0.05 }); if (h.wood.n >= T.carry.wood) markFull(t); } }
   // 付地块：柴 / 金块一件件飞进地块
@@ -365,8 +357,7 @@ function updateHero(t, dt, auto) {
   h.wait = (at(L.trayPick) && !h.wood.n && !h.fin.n && h.raw.n < T.carry.raw && cooking)
     || (inRect(h.p, frames.dump.r, 0.05) && h.raw.n > 0)
     || (at(L.pick) && !h.wood.n && !h.raw.n && h.fin.n < capFin() && (packQ.length + packIn > 0 || out.inbound > 0 || (G.conv && tray.n > 0)))
-    || (atServe && h.fin.n > 0)
-    || (at(L.paySpot) && goldPile.items.some((b) => b && b.fly))
+    || (atServe && (h.fin.n > 0 || h.gold.pending > 0 || front.some(cu => cu.inFly)))
     || (at(L.millPick) && G.mill && h.wood.n < T.carry.wood && !h.raw.n && !h.fin.n);
 }
 function markFull(t) { if (t - hero.full > 1.6) { hero.full = t; } }
@@ -376,7 +367,11 @@ function serveFrom(e, t) {
   const cu = waitingSlot(); if (!cu) return;
   const it = e.fin.pop(); cu.inFly++; e.nx.serve = t + T.serveDt; e.actT = t;
   const k = cu.hand.length; cu.hand.push(it);
-  it.goto(handSlot(cu, k), 0.42, 1.1, () => { cu.inFly--; cu.got++; cu.lastGot = t; payGold(cu, t); play('take', { vol: 0.3, gap: 0.06 }); });
+  it.goto(handSlot(cu, k), 0.42, 1.1, () => {
+    cu.inFly--; cu.got++; cu.lastGot = t;
+    hero.gold.receive([cu.p[0], 1.2, cu.p[1] - 0.2], T.boxGold);
+    play('take', { vol: 0.3, gap: 0.06 });
+  });
   play('put', { vol: 0.25, gap: 0.06 });
 }
 
@@ -438,13 +433,15 @@ export function chooseTarget() {
   const h = hero;
   if (G.ended) return null;
   const tg = (kind, p, r = 0.18) => ({ kind, p, r });
-  const wt = visibleTiles('wood')[0], gt = visibleTiles('gold')[0], money = h.gold.n * T.goldVal;
+  const wt = visibleTiles('wood')[0], gt = visibleTiles('gold')[0];
   if (h.wood.n && wt) {
     // 柴够付这一块（或者柴堆上已经拿完了）就去付；不够就接着在柴堆拿
     if (h.wood.n >= Math.min(T.carry.wood, woodNeed()) || !G.mill || dist(h.p, wt.c) < 0.8 || (dist(h.p, L.millPick) > R_ && h.wood.n * T.woodVal >= wt.left)) return tg('tile', wt.c, 0.15);
     return tg('wood', L.millPick);
   }
-  if (gt && (money >= gt.left || h.gold.n >= T.carry.gold || (h.gold.n && dist(h.p, gt.c) < 0.8))) return tg('tile', gt.c, 0.15);   // 背满了也先去付一部分，站上去了就付完
+  // 已交出的礼盒和在途金锭计入寻路，实际付款只从背上扣。
+  const due = h.gold.pending + front.reduce((sum, cu) => sum + cu.inFly, 0) * T.boxGold;
+  if (gt && !h.fin.n && ((h.gold.n + due) * T.goldVal >= gt.left || (h.gold.n && dist(h.p, gt.c) < 0.8))) return tg('tile', gt.c, 0.15);
   if (h.raw.n) {
     const more = h.raw.n < T.carry.raw && (tray.n > 0 || tray.inbound > 0) && dist(h.p, L.trayPick) < R_;
     return more ? tg('tray', L.trayPick) : tg('dump', DUMP_C, 0.2);
@@ -454,11 +451,9 @@ export function chooseTarget() {
     return more ? tg('pick', L.pick) : tg('serve', SERVE_C, 0.25);
   }
   // 两手空空
-  if (gt && goldPile.n && (money + goldPile.n * T.goldVal >= gt.left || goldPile.n + h.gold.n >= T.carry.gold)) return tg('gold', L.paySpot);
   if (G.mill && wt && (woodPile.n > 0 || woodPile.inbound > 0)) return tg('wood', L.millPick);
   if (out.n > 0 || out.inbound > 0 || packQ.length + packIn > 0 || G.conv) return tg('pick', L.pick);
   if (tray.n > 0 || stoves.some((s) => s.lit)) return tg('tray', L.trayPick);
-  if (goldPile.n) return tg('gold', L.paySpot);
   return tg('tray', L.trayPick);
 }
 
@@ -467,7 +462,7 @@ export function update(t, dt, auto) {
   G.t = t;
   for (const id of ORDER) { const tl = tiles[id]; if (tl.showAt !== undefined && t >= tl.showAt && !tl.visible) { tl.show(t); play('put', { vol: 0.4 }); } tl.update(t); }
   G.target = chooseTarget();
-  if (query.log && G.target && G.target.kind !== G.lastK) { G.lastK = G.target.kind; console.log('[tgt] t=' + t.toFixed(1) + ' ' + G.target.kind + ' wood=' + hero.wood.n + ' raw=' + hero.raw.n + ' fin=' + hero.fin.n + ' gold=' + hero.gold.n + ' tray=' + tray.n + ' out=' + out.n + ' pay=' + goldPile.n + ' pile=' + woodPile.n); }
+  if (query.log && G.target && G.target.kind !== G.lastK) { G.lastK = G.target.kind; console.log('[tgt] t=' + t.toFixed(1) + ' ' + G.target.kind + ' wood=' + hero.wood.n + ' raw=' + hero.raw.n + ' fin=' + hero.fin.n + ' gold=' + hero.gold.n + ' tray=' + tray.n + ' out=' + out.n + ' pile=' + woodPile.n); }
   updateHero(t, dt, auto);
   updateHelpers(t, dt);
   updateStoves(t); updateConv(t); updatePacker(t); updateMill(t); updateFades(t);
@@ -481,7 +476,6 @@ export function update(t, dt, auto) {
   frames.serve.update(dt, inRect(h.p, frames.serve.r, 0.1) && h.fin.n > 0);
   zones.tray.update(t, dt, !G.conv, at(L.trayPick) && h.raw.n < T.carry.raw, tk === 'tray');
   zones.pick.update(t, dt, true, at(L.pick) && h.fin.n < capFin(), tk === 'pick');
-  zones.pay.update(t, dt, goldPile.n > 0 || G.served > 0, at(L.paySpot) && goldPile.n > 0, tk === 'gold');
   zones.mill.update(t, dt, G.mill, at(L.millPick) && woodPile.n > 0, tk === 'wood');
   const tg = G.target;
   updateTarget(t, dt, tg ? { ...tg, y: 0 } : null, hero.p);
@@ -491,7 +485,7 @@ export function update(t, dt, auto) {
 }
 // 成片细节（detail.js）要的：灶的进度、主角在不在干活（站在没买完的地块上、刚拿 / 放过东西）
 export const detailState = (t) => ({ stoves, heroP: hero.p, heroActive: !G.ended && (ORDER.some((id) => tiles[id].on && tiles[id].visible && !tiles[id].done) || t - hero.actT < 0.45) });
-export const state = () => ({ hero, helpers, front, crowd, tiles, tray, out, goldPile, woodPile, stoves, items, packQ });
+export const state = () => ({ hero, helpers, front, crowd, tiles, tray, out, woodPile, stoves, items, packQ });
 // 玩家站在功能区干活（刚拿 / 放 / 付过东西，或者在等货）：main.js 拿它推迟「停手 2.5 秒自动玩」。等货最多算 T.busyWait 秒
 export function busy(t) { const h = hero; return !G.ended && (t - h.actT < T.busyGap || (h.wait && t - h.actT < T.busyWait)); }
 export function heroFocus() { return [hero.p[0], 0.8, hero.p[1]]; }

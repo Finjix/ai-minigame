@@ -50,6 +50,7 @@ npm run serve
 | 打包指定游戏 | `node tools/build.mjs <游戏名> [其他游戏名…]`，省略名称或运行 `npm run build` 会重建全部游戏 |
 | 启动预览或烘焙服务 | `node tools/serve.mjs`，仅监听本机 `127.0.0.1`，默认端口 8770。烘焙用的 `BAKE_GAME`、`TW_ROOT` 见[第 4 步](docs/video-to-minigame.md#第-4-步-画面与资源) |
 | 流程回归 | `node tools/flowcheck.mjs <游戏名>`，可选 `--hold`、`--hold=20`、`--tap=<秒>`、`--shots=<目录>` |
+| 摇杆与直接收款回归 | `node tools/controlcheck.mjs <游戏名>`，适用于接入共享摇杆和钱包的游戏，需启动预览服务 |
 | 定格截图或读取状态 | `node tools/shot.mjs <游戏名> "<网址参数>" "<条件>" <输出.jpg> [张数] [间隔毫秒]`，输出写 `--eval` 时计算表达式 |
 | 查看模型体积 | `node tools/glbsize.mjs <模型.glb> [其他模型.glb…]` |
 | 导出离线网页 | 正常打包后运行 `node tools/html.mjs <游戏名> [输出.html]`，默认输出 `build/<游戏名>/<游戏名>.html` |

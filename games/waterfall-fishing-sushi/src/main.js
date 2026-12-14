@@ -10,6 +10,7 @@ import * as LD from '../../../shared/playable/loader.js';
 import { proto } from './chars.js';
 import { initItems } from './items.js';
 import * as GM from './game.js';
+import { createJoystick } from '../../../shared/playable/joystick.js';
 import { addStatic, makeSnow } from './fx.js';
 import { initAudio, play, startBgm, endMusic, resume } from '../../../shared/playable/audio.js';
 import { onTouch, sysInfo, raf, now, report, reportTime, gameEnd, download, autoJump, isWx, query, loadImage, onShowHide, createCanvas } from '../../../shared/playable/platform.js';
@@ -21,8 +22,7 @@ let W = 1080, H = 1920, ready = false, failed = false;
 const flow = { touching: false, lastTouch: 0, relT: 0, firstTouch: Infinity, auto: false, autoT: 0,   // 开局等 T.start（1.5 秒）才自动玩（lastTouch 从 0 算）
    ended: false, endT: Infinity, joy: null };
 let MID = null;   // 中间跳转页，建完界面图集后创建
-const joy = { id: null, ox: 0, oy: 0, dx: 0, dy: 0 };
-const TD = 10, OP = 80;
+const joy = createJoystick();
 let t0 = 0, last = 0, gameT = 0, coverA = 1, readyT = -1, progress = 0.05, shown = 0;
 const si = sysInfo();
 const toL = (p) => [p.x * W / si.w, p.y * H / si.h];
@@ -89,34 +89,31 @@ function touchStart(p) {
   if (MID.touch(x, y, (now() - t0) / 1000)) return;   // 中间跳转页弹着：只认大按钮
   if (flow.ended) { if (gameT - flow.endT > 0.5) download(); return; }   // 结束页刚出来 0.5 秒内的点击是误触（手还在划），不算
   if (hitTop(x, y)) { download(); return; }
-  if (joy.id === null) { joy.id = p.id; joy.ox = x; joy.oy = y; joy.dx = joy.dy = 0; flow.touching = true; firstTouch(); }
+  if (joy.id === null) { joy.start(p.id, x, y); flow.touching = true; firstTouch(); }
 }
 function touchMove(p) {
   if (p.id !== joy.id) return; const [x, y] = toL(p);
-  let o = x - joy.ox, c = y - joy.oy; const h = Math.hypot(o, c);
-  if (h > OP) { joy.ox = x - o / h * OP; joy.oy = y - c / h * OP; o = o / h * OP; c = c / h * OP; }
-  joy.dx = o; joy.dy = c;
+  joy.move(x, y, world.meta);
 }
-function touchEnd(p) { if (p.id !== joy.id) return; joy.id = null; joy.dx = joy.dy = 0; flow.touching = false; flow.lastTouch = flow.relT = gameT; }
-function releaseJoy() { if (flow.touching) flow.lastTouch = flow.relT = gameT; joy.id = null; joy.dx = joy.dy = 0; flow.touching = false; flow.joy = null; }   // 中间页弹出：正在按的摇杆松开、按停手算；本来在自动玩的回来接着自动玩
+function touchEnd(p) { if (p.id === joy.id) releaseJoy(); }
+function releaseJoy() {
+  if (flow.touching) flow.lastTouch = flow.relT = gameT;
+  joy.reset();
+  flow.touching = false;
+  flow.joy = null;
+}
 function firstTouch() { if (flow.firstTouch === Infinity) { flow.firstTouch = gameT; report(1004); report(2001); } }
 const hitTop = (x, y) => x >= hi.x - 10 && x <= hi.x + hi.w + 10 && y >= hi.y - 10 && y <= hi.y + hi.h + 10;
 
-// 摇杆 → 世界方向：屏幕右 = 相机右，屏幕上 = 相机朝前在地上的投影
-function joyToWorld() {
-  const m = world.meta, Rx = m.R[0], Rz = m.R[2], fl = Math.hypot(m.F[0], m.F[2]), Fx = m.F[0] / fl, Fz = m.F[2] / fl;
-  const dx = joy.dx / OP, dy = joy.dy / OP;
-  return [Rx * dx - Fx * dy, Rz * dx - Fz * dy];
-}
 function updateFlow(t) {
   reportTime(t);                 // 时长节点打点（30、60、70…120 秒），先于跳转报出去
   if (!flow.jumped && flow.ended && t - flow.endT >= T.endJump) { flow.jumped = true; console.log('[flow] jump t=' + t.toFixed(1)); autoJump(); }   // 结束页出来 5 秒不点「立即体验」也强制跳转（提前通关、满 115 秒强制结束都走这一条）
   if (flow.ended) { GM.input.active = false; return; }
-  flow.joy = flow.touching ? { x: joy.ox, y: joy.oy, dx: joy.dx, dy: joy.dy } : null;
+  flow.joy = flow.touching ? joy : null;
   if (flow.touching) {
     flow.auto = false; flow.lastTouch = flow.relT = t;
-    const s = Math.hypot(joy.dx, joy.dy);
-    if (s > TD) { const [vx, vz] = joyToWorld(); GM.input.vx = vx; GM.input.vz = vz; } else { GM.input.vx = GM.input.vz = 0; }
+    GM.input.vx = joy.vx;
+    GM.input.vz = joy.vz;
     GM.input.active = true;
   } else if (!flow.auto && flow.firstTouch !== Infinity && t - flow.relT < T.busyMax && GM.busy(t)) { flow.lastTouch = t; GM.input.active = true; GM.input.vx = GM.input.vz = 0; }   // 松手了但站在功能区干活 / 等货：不算停手，从干完才开始数 2.5 秒
   else if (t - flow.lastTouch >= (flow.firstTouch === Infinity ? T.start : T.idle)) { if (!flow.auto) { console.log("[flow] auto t=" + t.toFixed(2)); if (flow.firstTouch !== Infinity) flow.autoT = t; } flow.auto = true; GM.input.active = false; }   // 开局的引导已经在显示，不重新淡入
@@ -125,7 +122,7 @@ function updateFlow(t) {
 }
 function endGame(t) {
   console.log('[flow] end t=' + t.toFixed(1) + ' served=' + GM.G.served + ' fps~' + (frames / Math.max(1, t)).toFixed(0));
-  flow.ended = true; flow.endT = t; GM.G.ended = true; joy.id = null; joy.dx = joy.dy = 0; flow.touching = false; flow.joy = null;
+  flow.ended = true; flow.endT = t; GM.G.ended = true; releaseJoy();
   report(1011); report(1013); endMusic();
   gameEnd();   // 只通知渠道试玩结束，不跳转：跳转在结束页出来 5 秒（autoJump）或玩家点「立即体验」时
 }
@@ -136,14 +133,15 @@ function updateCamera(dt, snap = false) {
   const f = DBG.look || GM.heroFocus(), h = GM.state().hero;   // __dbg.look = [x, y, z]：镜头看指定点（调试截图）
   const tgtM = (h.inWater ? VIEW_M * 0.8 : VIEW_M) * (+(query.zoom || 1));
   const k = snap ? 1 : 1 - Math.exp(-dt * 4.5);
-  focus = [lerp(focus[0], f[0], k), lerp(focus[1], f[1], k), lerp(focus[2], f[2], k)];
+  const follow = !snap && !flow.auto ? 1 - Math.exp(-dt * 16) : k;
+  focus = [lerp(focus[0], f[0], follow), lerp(focus[1], f[1], k), lerp(focus[2], f[2], follow)];
   camM = snap ? tgtM : lerp(camM, tgtM, 1 - Math.exp(-dt * 2.2));
   const px = bigPx(focus[0], focus[1], focus[2]);
   setView(px[0], px[1] - 0.04 * view.h, camM);
 }
 
 // ------------------------------------------------------------------ 界面
-let hudV = 0, hudPopT = -9, hudLast = 0;
+let hudPopT = -9, hudLast = 0;
 function drawUI(t, rt) {
   UI.begin();
   if (ready && coverA < 1) {
@@ -198,13 +196,10 @@ function drawFull(t) {
 function drawHUD(t) {
   const money = GM.state().hero.cash.n * T.billVal;
   if (money !== hudLast) { hudPopT = t; hudLast = money; }
-  const dtH = Math.min(0.1, t - (drawHUD.lt ?? t)); drawHUD.lt = t;
-  const step = 240 * dtH * Math.max(1, Math.abs(money - hudV) / 60);
-  hudV = Math.abs(money - hudV) <= step ? money : hudV + Math.sign(money - hudV) * step;
   const c = W - 40, h = c - 250, e = HUDY;
   UI.spr('hudBg', h, e);
   const s = t - hudPopT, sc = s >= 0 && s < 0.18 ? 1 + Math.sin(Math.PI * s / 0.18) * 0.18 : 1;
-  UI.num(Math.round(hudV), c - 22, e + 2, { set: 'a', sc });
+  UI.num(money, c - 22, e + 2, { set: 'a', sc });
 }
 function drawTutorial(t) {
   if (flow.ended || flow.touching || !(flow.auto || flow.firstTouch === Infinity)) return;   // 自动玩时、开局等自动玩的 2.5 秒里都显示「轻划移动」和滑动手势

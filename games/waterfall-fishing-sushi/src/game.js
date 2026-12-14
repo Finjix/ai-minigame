@@ -1,10 +1,12 @@
 // 玩法（照成片的因果链改成能玩的）：
 //   下塘：主角走出院门、跳进塘里，身前的红色扇形网扫到的鱼一条条跳到背上摞起来（摞满 10 条）
 //   加工：背着鱼走到加工台，鱼一条条飞上台，厨师切好装盒，盒子码在台子出货位
-//   卖货：拿上盒子走到柜台后的虚线框，盒子越过柜台飞到排队的人头上（人群里也跟着下一阵「肉雨」），满意了打钩离开，柜台边冒钞票
-//   收钱：站在框里钞票飞到身上摞成绿柱，右上角现金跟着涨
+//   卖货：拿上盒子走到柜台后的虚线框，盒子越过柜台飞到排队的人头上（人群里也跟着下一阵「肉雨」），满意了打钩离开
+//   收钱：顾客的钞票直接飞到背上，右上角现金跟着涨
 //   升级：踩价格地块付钱 —— 200 雇渔工（自动往鱼框里捕鱼）→ 200 传送带（鱼框直送加工台）→ 400 售货员（自动送货），买完结束
 import * as THREE from 'three';
+import { moveManual } from '../../../shared/playable/joystick.js';
+import { createWallet } from '../../../shared/playable/wallet.js';
 import { L, T, ORDER, WATER_Y } from './config.js';
 import { scene, camera, toUI, SUN, realLook } from './world.js';
 import { Item, Stack, items, updateItems, SIZE, bakedGeo } from './items.js';
@@ -32,7 +34,7 @@ const fwdOf = (h) => [Math.sin(h), Math.cos(h)];
 
 let P = null;   // 原型
 let hero, chef, fisher = null, helper = null;
-let intake, outStack, strip, frameStack = null, frameMesh = null, beltMesh = null;
+let intake, outStack, frameStack = null, frameMesh = null, beltMesh = null;
 const tiles = {};
 let zones = {}, stand, fanHero, fanFisher;
 const front = [];
@@ -53,16 +55,15 @@ export function build(protos, tex) {
   hero.fish = new Stack(() => { const f = fwdOf(hero.heading), b = backD(); return [hero.p[0] - f[0] * b, backY(), hero.p[1] - f[1] * b, hero.heading]; }, SIZE.fish.thick, { sway: hero.sway });
   hero.hold = [0.45, 0.8];   // 手捧的位置（离身体中心往前多远、底多高），每帧按手腕骨骼更新
   hero.pack = new Stack(() => holdBase(hero), SIZE.pack.h, { sway: hero.sway });
-  hero.cash = new Stack(() => { const f = fwdOf(hero.heading), back = backD() + (hero.fish.n ? 0.38 : 0); return [hero.p[0] - f[0] * back, backY(), hero.p[1] - f[1] * back, hero.heading]; }, SIZE.cash.h * 1.02, { sway: hero.sway });
+  const bills = new Stack(() => { const f = fwdOf(hero.heading), back = backD() + (hero.fish.n ? 0.38 : 0); return [hero.p[0] - f[0] * back, backY(), hero.p[1] - f[1] * back, hero.heading]; }, SIZE.cash.h * 1.02, { sway: hero.sway });
+  hero.cash = createWallet(bills, T.billDisplay, (p, opt) => new Item('cash', p, opt),
+    () => play('coin', { vol: 0.45, gap: 0.03 }));
   // 厨师
   chef = makeChar(P.chef, P.chefTex); chef.obj.position.set(L.chef[0], 0, L.chef[1]); chef.face(-Math.PI / 2); chef.play('idle'); scene.add(chef.obj); chef.busy = 0;
   // 加工台：进料、出货（两摞）
   const top = L.table.top;
   intake = new Stack(() => [L.intake[0], top, L.intake[1], Math.PI / 2], SIZE.fish.thick);
   outStack = new Stack(() => [L.outStack[0][0], top, L.outStack[0][1], Math.PI / 2], SIZE.pack.h, { cols: [[0, 0], [0, L.outStack[1][1] - L.outStack[0][1]]] });
-  // 钱：柜台后沿一排排码
-  const sx0 = L.cashStrip[0], sx1 = L.cashStrip[1], sz = (L.cashStrip[2] + L.cashStrip[3]) / 2;
-  strip = new Stack(() => [sx0, 0.06, sz, 0], SIZE.cash.h, { cols: [0, 1, 2].map((i) => [(sx1 - sx0) * (i / 2), 0]).concat([0, 1, 2].map((i) => [(sx1 - sx0) * (i / 2), 0.32])) });
   // 地块
   for (const id of ORDER) { const d = L.pads[id]; tiles[id] = new Tile(id, d.c, d.price, d.icon, [d.c[0] - 0.5, d.c[1] - 0.866]); }
   tiles.hire.show(0);
@@ -246,9 +247,10 @@ function updateHero(t, dt, auto) {
   let moving = false;
   if (G.ended) { h.vel = [0, 0]; }
   else if (input.active) {
-    const l = Math.hypot(input.vx, input.vz);
-    if (l > 0.05) { const vx = input.vx / l * sp * Math.min(1, l), vz = input.vz / l * sp * Math.min(1, l); const p0 = [...h.p]; moveChar(h, vx, vz, dt); h.vel = [(h.p[0] - p0[0]) / dt, (h.p[1] - p0[1]) / dt]; moving = Math.hypot(...h.vel) > 0.3; if (!moving) h.vel = [vx * 0.0, vz * 0.0]; else h.heading = h.heading + wrapA(Math.atan2(vx, vz) - h.heading) * Math.min(1, dt * 14); }
-    else h.vel = [0, 0];
+    const p0 = [...h.p];
+    moveManual(h, input, sp, dt, moveChar);
+    h.vel = [(h.p[0] - p0[0]) / dt, (h.p[1] - p0[1]) / dt];
+    moving = Math.hypot(...h.vel) > 0.3;
   } else if (auto && G.target) {
     const p0 = [...h.p];
     const tg = G.target;
@@ -267,7 +269,7 @@ function updateHero(t, dt, auto) {
   h.sway[0] += (tx - h.sway[0]) * Math.min(1, dt * 6); h.sway[1] += (tz - h.sway[1]) * Math.min(1, dt * 6);
   // 动作
   const carrying = h.pack.n > 0;
-  h.c.play(h.inWater ? 'swim' : moving ? (carrying ? 'carry' : 'run') : carrying ? 'carryIdle' : 'idle', 0.15, h.inWater ? 1.2 : 1);
+  h.c.play(h.inWater ? 'swim' : moving ? (carrying ? 'carry' : 'run') : carrying ? 'carryIdle' : 'idle', input.active ? 0.05 : 0.15, h.inWater ? 1.2 : 1);
   const y = h.inWater ? SWIM_Y : yOf(h.p[0], h.p[1]);
   swimTilt(h.c, h.inWater, dt);
   h.c.obj.position.set(h.p[0], lerp(h.c.obj.position.y, y, Math.min(1, dt * 12)), h.p[1]); h.c.obj.rotation.y = h.heading; h.c.update(dt); updateHold(h, dt);
@@ -275,7 +277,7 @@ function updateHero(t, dt, auto) {
   const cap = heroCap();
   fanHero.visible = h.inWater && !G.ended;
   if (fanHero.visible) {
-    const sw = Math.sin(t * 2.4) * 0.3, R = T.netR;
+    const sw = input.active && (input.vx || input.vz) ? 0 : Math.sin(t * 2.4) * 0.3, R = T.netR;
     fanHero.position.set(h.p[0], WATER_Y + 0.07, h.p[1]); fanHero.rotation.y = h.heading + sw; fanHero.scale.setScalar(R);
     fanHero.material.uniforms.uA.value = h.fish.n < cap.fish ? 1 : 0.35; fanHero.material.uniforms.uT.value = t;
     if (h.fish.n < cap.fish && h.pack.n === 0 && t >= (h.nx.catch || 0) && t - h.divedT > 0.35) {
@@ -298,10 +300,10 @@ function updateHero(t, dt, auto) {
     const it = frameStack.pop(); h.fish.add(it, 0.3, 1.0); h.nx.frame = t + T.pickDt * 0.7; h.actT = t; play('pop', { vol: 0.4, gap: 0.05 });
     if (h.fish.n >= cap.fish) markFull(t);
   }
-  // 柜台：送货、收钱
+  // 柜台只负责送货
   const inStand = inRect(h.p, L.stand, 0.1);
-  stand.update(dt, inStand && (h.pack.n > 0 || strip.n > 0));
-  if (inStand) { serveFrom(h, t); collectCash(t); }
+  stand.update(dt, inStand && h.pack.n > 0);
+  if (inStand) serveFrom(h, t);
   // 付钱
   for (const id of ORDER) {
     const tl = tiles[id]; tl.on = false;
@@ -317,21 +319,20 @@ function updateHero(t, dt, auto) {
   // 站在功能区里、东西还在来（鱼在网里、货在做、顾客在走过来）：等货也算在干活，main.js 不把这段当成停手
   h.wait = !G.ended && ((h.inWater && h.fish.n < cap.fish)
     || (!h.fish.n && dist(h.p, L.pickSpot) < 0.95 && h.pack.n < cap.pack && (outStack.n > 0 || intake.n > 0 || t < chef.busy))
-    || (inStand && (h.pack.n > 0 || strip.n > 0)));
+    || (inStand && (h.pack.n > 0 || h.cash.pending > 0 || front.some(cu => cu.inFly))));
 }
 function nearestFish(p) { let b = null, bd = 1e9; for (const f of school.f) { if (!f.alive) continue; const d = Math.hypot(f.x - p[0], f.z - p[1]); if (d < bd) { bd = d; b = f; } } return b; }
 function markFull(t) { if (t - hero.full > 1.6) { hero.full = t; play('warn', { vol: 0.4 }); } }
 
-// 把身上的货送给排队的人：盒子越过柜台飞到人头上；每送一盒，柜台后沿冒两捆钱，人群里也落一盒（肉雨）
+// 把身上的货送给排队的人：盒子越过柜台飞到人头上；每送一盒，顾客直接付给主角，人群里也落一盒（肉雨）
 function serveFrom(e, t) {
-  if (!e.pack.n || t < (e.nx.serve || 0)) return;
+  if (G.ended || !e.pack.n || t < (e.nx.serve || 0)) return;
   const cu = waitingSlot(); if (!cu) return;
   const it = e.pack.pop(); cu.inFly++; e.nx.serve = t + T.serveDt; e.actT = t;
   const i = cu.head.items.length; cu.head.items.push(it);
   it.goto(cu.head.slot(i), 0.42, 1.7, () => {
     cu.inFly--; cu.got++; cu.lastGot = t; play('box', { vol: 0.35, gap: 0.09 });
-    for (let k = 0; k < T.packPrice / T.billVal; k++) { if (strip.n >= 60) break; const b = new Item('cash', [cu.p[0], 1.2, cu.p[1] - 0.4], { pop: true }); strip.add(b, 0.35 + k * 0.06, 0.8); }
-    play('coin', { vol: 0.3, gap: 0.06 });
+    hero.cash.receive([cu.p[0], 1.2, cu.p[1] - 0.4], T.packPrice / T.billVal);
     rainOnCrowd(t);
   });
   play('whoosh', { vol: 0.35, gap: 0.1 });
@@ -349,11 +350,6 @@ function rainOnCrowd(t) {
 }
 function updateRain(t) {
   for (let i = rain.length - 1; i >= 0; i--) { const r = rain[i]; if (t - r.t0 > 2.6) { r.it.kill(); rain.splice(i, 1); } else if (t - r.t0 > 2.3) r.it.scale = Math.max(0.01, 1 - (t - r.t0 - 2.3) / 0.3); }
-}
-function collectCash(t) {
-  if (!strip.n || t < (hero.nx.cash || 0)) return;
-  const b = strip.items[strip.n - 1]; if (b.fly) return;
-  strip.pop(); hero.cash.add(b, 0.26, 1.1); hero.nx.cash = t + T.cashDt; hero.actT = t; play('coin', { vol: 0.45, gap: 0.03 });
 }
 
 // ------------------------------------------------------------------ 加工台（厨师）
@@ -458,9 +454,11 @@ function updateWorkers(t, dt) {
 // ------------------------------------------------------------------ 自动玩 / 引导的目标（手上有什么先交什么，钱够就去买地块）
 function nextTile() { for (const id of ORDER) { const tl = tiles[id]; if (tl.visible && !tl.done) return tl; } return null; }
 export function chooseTarget() {
-  const h = hero, cap = heroCap(), tl = nextTile(), money = h.cash.n * T.billVal, standC = [(L.stand[0] + L.stand[1]) / 2, (L.stand[2] + L.stand[3]) / 2];
+  const h = hero, cap = heroCap(), tl = nextTile(), standC = [(L.stand[0] + L.stand[1]) / 2, (L.stand[2] + L.stand[3]) / 2];
   if (G.ended) return null;
-  if (tl && money >= tl.left) return { kind: 'tile', p: tl.c, r: 0.15 };
+  // 最后一盒已送出就能规划下一段路，真正扣款仍只用已到账的钞票。
+  const money = (h.cash.n + h.cash.pending) * T.billVal + front.reduce((sum, cu) => sum + cu.inFly, 0) * T.packPrice;
+  if (tl && !h.pack.n && money >= tl.left) return { kind: 'tile', p: tl.c, r: 0.15 };
   if (h.fish.n) {
     if (h.inWater && h.fish.n < cap.fish) return { kind: 'fish', p: [h.p[0], h.p[1]], y: WATER_Y, r: 9 };
     if (!h.inWater && frameStack && frameStack.n && !G.unlocked.belt && h.fish.n < cap.fish && dist(h.p, L.frame) < 2.2) return { kind: 'frame', p: [L.frame[0] + 1.0, L.frame[1] + 0.2], r: 0.2 };
@@ -469,12 +467,12 @@ export function chooseTarget() {
   if (h.pack.n) {
     const atStand = inRect(h.p, L.stand, 0.1), atPick = dist(h.p, L.pickSpot) < 0.95;
     if (atStand) return { kind: 'stand', p: standC, r: 0.3 };   // 到了柜台就送完再走
-    if (h.pack.n >= cap.pack || (!outStack.n && !(atPick && (intake.n || beltItems.length || chef.busy > G.t)))) return { kind: 'stand', p: standC, r: 0.3 };
+    const enough = tl && money + h.pack.n * T.packPrice >= tl.left;
+    const cooking = atPick && (intake.n || beltItems.length || chef.busy > G.t);
+    if (enough || h.pack.n >= cap.pack || (!outStack.n && !cooking)) return { kind: 'stand', p: standC, r: 0.3 };
     return { kind: 'pick', p: L.pickSpot, r: 0.2 };
   }
-  if (strip.n && tl && money + strip.n * T.billVal >= tl.left) return { kind: 'stand', p: standC, r: 0.3 };
   if (outStack.n || intake.n || chef.busy > G.t) return { kind: 'pick', p: L.pickSpot, r: 0.2 };
-  if (strip.n) return { kind: 'stand', p: standC, r: 0.3 };
   if (G.unlocked.belt) return { kind: 'pick', p: L.pickSpot, r: 0.2 };
   if (frameStack) return { kind: 'frame', p: [L.frame[0] + 1.0, L.frame[1] + 0.2], r: 0.2 };
   return { kind: 'fish', p: FISH_SPOT, y: WATER_Y, r: 0.6 };   // 固定的下网点（栈桥前面），引导圈不跟着鱼跳；下了水再去追鱼
@@ -503,7 +501,7 @@ export function update(t, dt, auto) {
   updatePath(t, dt, pts, yOf, !!tg && !(tg.kind === 'fish' && hero.inWater) && !G.ended);
   for (let i = emo.length - 1; i >= 0; i--) if (t > emo[i].t0 + emo[i].dur) emo.splice(i, 1);
 }
-export const state = () => ({ hero, front, crowd, tiles, strip, outStack, intake, frameStack, school });
+export const state = () => ({ hero, front, crowd, tiles, outStack, intake, frameStack, school });
 // 玩家站在功能区干活（刚拿 / 放 / 付过东西，或者在等货）：main.js 拿它推迟「停手 2.5 秒自动玩」。等货最多算 T.busyWait 秒，站着不动等不来就照常接手
 export function busy(t) { const h = hero; return !G.ended && (t - h.actT < T.busyGap || (h.wait && t - h.actT < T.busyWait)); }
 export function heroFocus() { return [hero.p[0], hero.inWater ? WATER_Y : 0.9, hero.p[1]]; }
