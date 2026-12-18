@@ -15,6 +15,17 @@
 | `icefish-tanghulu` | BJ-试玩07瀑布捕鱼-糖葫芦版 | `wxf96d9d00c0d4b4ae` | 1.0.5 · 2026-12-02 |
 | `dongpo-pork` | BJ-试玩08砂锅东坡肉-有食堂版 | `wxb987f4231958d5ed` | 1.0.0 · 2026-12-14 |
 | `dongpo-pork-nohall` | BJ-试玩09砂锅东坡肉-无食堂版 | `wxe424ba440e408dee` | 1.0.0 · 2026-12-14 |
+| `elevator-sushi` | BJ-试玩17电梯寿司 | `wxdc9d78bdeaca40ad` | 1.0.0 · 2026-12-18 |
+| `fishing-orders` | BJ-试玩18自动捞鱼订单对抗版 | `wxb9addc4824ea09a7` | 1.0.0 · 2026-12-18 |
+
+### 2026-12-18 正式发布记录
+
+试玩 17、18 首次发布 1.0.0，线上版本 ID 均为 1。以下为北京时间，北京表日期取首次提交审核时间。
+
+| 试玩 | 上传包字节数 | 提审 | 上线 | 开发版 ID | 正式版 ID |
+|---|---:|---|---|---|---|
+| 17 | 4,044,253 | 12:53:29 | 12:53:31 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfvD6DZVxuLMCOoW1D10` | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRhtYm5Ubutw-n2HosmNU` |
+| 18 | 4,141,231 | 12:53:33 | 12:53:35 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfqgm9EHzRJILDbCOHJk` | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRho4Lmdj8iC9k__2Fqlw` |
 
 ### 2026-12-14 开发版上传记录
 
