@@ -16,9 +16,14 @@
 | `dongpo-pork` | BJ-试玩08砂锅东坡肉-有食堂版 | `wxb987f4231958d5ed` | 1.0.0 · 2026-12-14 |
 | `dongpo-pork-nohall` | BJ-试玩09砂锅东坡肉-无食堂版 | `wxe424ba440e408dee` | 1.0.0 · 2026-12-14 |
 | `elevator-sushi` | BJ-试玩17电梯寿司 | `wxdc9d78bdeaca40ad` | 1.0.0 · 2026-12-18 |
-| `fishing-orders` | BJ-试玩18自动捞鱼订单对抗版 | `wxb9addc4824ea09a7` | 1.0.1 · 2026-12-18 |
+| `fishing-orders` | BJ-试玩18自动捞鱼订单对抗版 | `wxb9addc4824ea09a7` | 1.0.2 · 2026-12-18 |
 
 ### 2026-12-18 试玩 18 厨师尺寸调整
+
+正式版 `BJ-试玩18自动捞鱼订单对抗版-1.0.2`，线上版本 ID 3，北京时间 13:12:38 提审，13:12:40 上线。
+
+- 开发版 `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfqgm9EHzRJB6e64L3-s`
+- 正式版 `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRho4Lmdj8iC1rJEIUfmU`
 
 正式版 `BJ-试玩18自动捞鱼订单对抗版-1.0.1`，线上版本 ID 2，北京时间 13:07:19 提审，13:07:22 上线。平台要求版本名称唯一，更新时追加版本号，试玩名称保持不变。
 
