@@ -104,7 +104,7 @@ export function actors(models,tex,meta){
   sword.scale.setScalar(.0055/hero.bones.Wrist_R.getWorldScale(new T3.Vector3()).x);
   hero.bones.Wrist_R.add(sword);
   const chefs=G.jobs.map(job=>{
-    const c=make('chef',{'*':tex.chef},.98);
+    const c=make('chef',{'*':tex.chef},1.05);
     knife(c,meta.actors.chef[0]);c.obj.position.set(job.p[0],.02,job.p[1]);
     c.face(-Math.PI/2);c.play('cut',0);scene.add(c.obj);
     const fish=c.fish=models.cut.scene.clone();
