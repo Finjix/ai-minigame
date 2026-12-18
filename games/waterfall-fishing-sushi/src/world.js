@@ -7,7 +7,7 @@
 // · 寿司版不做写实做旧：会动的东西用烘好的卡通固有色直接上光，环境和人物同一层颗粒。
 import * as THREE from 'three';
 import { getMainCanvas, sysInfo, isWx, query } from '../../../shared/playable/platform.js';
-import { WATER_Y } from './config.js';
+import { WATER_Y, variant } from './config.js';
 
 export let renderer, scene, camera, meta, W = 1080, H = 1920, canvas;
 export const U = {   // 全局共享 uniform
@@ -43,14 +43,18 @@ export function initRenderer() {
 // ------------------------------------------------------------------ 相机
 let FULL = null;
 export const view = { cx: 0, cy: 0, w: 0, h: 0, zoom: 1 };
+export let inputAxes;
 export function initCamera(m) {
   meta = m;
+  inputAxes = variant.mirror ? { R: m.R.map(v => -v), U: m.U } : m;
   const Lk = new THREE.Vector3(...m.L), F = new THREE.Vector3(...m.F);
   camera = new THREE.PerspectiveCamera(m.fov, m.aspect, m.near, m.far);
   camera.position.copy(Lk).addScaledVector(F, -m.D);
   camera.up.set(0, 1, 0); camera.lookAt(Lk); camera.updateMatrixWorld();
   FULL = camera.clone(); FULL.updateProjectionMatrix(); FULL.updateMatrixWorld();
   BAKE_VP.multiplyMatrices(FULL.projectionMatrix, FULL.matrixWorldInverse);
+  // 烘焙取色仍查原图。bigPx 和 toUI 则都按玩家看到的方向投影。
+  variant.mirror?.project(FULL);
 }
 // 烘焙相机（整张底图）的投影：世界点 → 底图 UV（xy / w * 0.5 + 0.5，v 朝上，和 flipY 的贴图一致）
 export const BAKE_VP = new THREE.Matrix4();
@@ -68,9 +72,13 @@ export function setView(px, py, meters) {
   // 底边最后 70px 是成片没拍到、被图边截断的地方，镜头不往那里看
   x = Math.max(0, Math.min(meta.fullW - w, x)); y = Math.max(0, Math.min(meta.fullH - 70 - h, y));
   view.cx = x + w / 2; view.cy = y + h / 2; view.w = w; view.h = h;
-  camera.setViewOffset(meta.fullW, meta.fullH, x, y, w, h);
+  // 镜像时从原图右边起算，底图、深度和动态物体使用同一个窗口。
+  const sourceX = variant.mirror ? meta.fullW - x - w : x;
+  camera.setViewOffset(meta.fullW, meta.fullH, sourceX, y, w, h);
   camera.updateProjectionMatrix();
-  envMat.uniforms.uWin.value.set(x / meta.fullW, y / meta.fullH, w / meta.fullW, h / meta.fullH);
+  variant.mirror?.project(camera);
+  envMat.uniforms.uWin.value.set(variant.mirror ? 1 - x / meta.fullW : x / meta.fullW,
+    y / meta.fullH, (variant.mirror ? -w : w) / meta.fullW, h / meta.fullH);
 }
 // 世界点 → UI 逻辑坐标（W×H）
 export function toUI(x, y, z, out = [0, 0]) {
@@ -210,6 +218,7 @@ export function render(focus) {
   renderer.setRenderTarget(null);
   renderer.clear();
   renderer.render(envScene, camera);   // 环境：颜色 + 逐像素深度
-  renderer.render(scene, camera);      // 人、鱼、货、地块、特效
+  if (variant.mirror) variant.mirror.render(renderer, scene, camera);
+  else renderer.render(scene, camera);      // 人、鱼、货、地块、特效
 }
 export { WATER_Y };

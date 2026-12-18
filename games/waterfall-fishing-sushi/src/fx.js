@@ -1,6 +1,7 @@
 // 场景里的玩法提示和特效（地块、目标光圈、地上的箭头路、交接区圆圈；成片的红色捕鱼扇形、虚线框）
 import * as THREE from 'three';
 import { scene, camera, WATER_Y } from './world.js';
+import { variant } from './config.js';
 import { createCanvas } from '../../../shared/playable/platform.js';
 import { rr, bill, text, FONT } from '../../../shared/playable/ui.js';
 import { backOut, clamp01, smooth, lerp } from '../../../shared/playable/util.js';
@@ -44,6 +45,8 @@ export class Tile {
     this.id = id; this.c = c; this.price = price; this.left = price; this.icon = icon; this.visible = false; this.popT = -1; this.done = false; this.on = false; this.key = '';
     this.cv = createCanvas(320, 320); this.g = this.cv.getContext('2d');
     this.tex = new THREE.Texture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
+    // 地块随场景换边，价格和图标保持正读。
+    if (variant.mirror) { this.tex.repeat.x = -1; this.tex.offset.x = 1; }
     this.mesh = new THREE.Mesh(flat(1.45, 1.45), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     this.mesh.position.set(c[0], 0.035, c[1]); this.mesh.rotation.y = Math.atan2(-(aim[0] - c[0]), -(aim[1] - c[1])); this.mesh.renderOrder = 3; this.mesh.visible = false;
     scene.add(this.mesh); this.redraw();

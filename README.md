@@ -29,6 +29,8 @@ npm run serve
 | `waterfall-fishing-sushi` | [瀑布捞鱼 · 寿司版](games/waterfall-fishing-sushi/README.md) | V17 卡通换皮、重烘材质与配乐替换 |
 | `waterfall-fishing-sushi-10` | [BJ-试玩10瀑布捞鱼寿司版-衍生01](games/waterfall-fishing-sushi-10/README.md) · 金鱼和现做寿司 | 一网最多捞三条、金鱼切三盘、柜台自动加热鱼片做寿司 |
 | `waterfall-fishing-sushi-11` | [BJ-试玩11瀑布捞鱼寿司版-衍生02](games/waterfall-fishing-sushi-11/README.md) · 回转寿司 | 鱼片须经六格烤炉加热成寿司，回转台自动出餐，顾客取餐付款 |
+| `elevator-sushi` | [BJ-试玩17电梯寿司](games/elevator-sushi/README.md) | 楼上雇厨师，滑到楼下装盒卖寿司，雇帮手、铺传送带，触发寿司洪流 |
+| `fishing-orders` | [BJ-试玩18自动捞鱼订单对抗版](games/fishing-orders/README.md) | 水轮捞鱼、加工送单，击退偷鱼者，建围墙、双传送带和箭塔，打通货车码头 |
 | `underwater-log-q` | [水下巨木 · Q 版](games/underwater-log-q/README.md) | V21 卡通换皮、按原版清单匹配网格 |
 | `icefish-tanghulu` | [瀑布捕鱼 · 糖葫芦版](games/icefish-tanghulu/README.md) · 砸冰取串、熬糖、卖货、建坝 | 独立玩法、时间线导出、冰面折射 |
 | `dongpo-pork` | [砂锅东坡肉 · 有食堂版](games/dongpo-pork/README.md) · 投柴生火、打包卖货、顾客进食堂 | D14 写实底图、解锁补丁、风雪、多种居民 |

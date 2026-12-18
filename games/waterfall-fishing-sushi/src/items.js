@@ -57,6 +57,33 @@ export function registerFish(type, geo, mat, max) {
   pools[type].onSide = true;
 }
 
+// 半透明实例复用原物品的各个网格、材质着色和朝向。
+export function registerFaded(type, source, opacity, max, frontOnly = false) {
+  const base = pools[source];
+  const parts = base.meshes.map(({ geometry, material }) => {
+    const mat = material.clone();
+    mat.onBeforeCompile = material.onBeforeCompile;
+    mat.customProgramCacheKey = material.customProgramCacheKey;
+    mat.transparent = true;
+    mat.opacity = opacity;
+    mat.depthWrite = false;
+    return [geometry, mat];
+  });
+  // 密集堆叠时先写最近表面的深度，防止多层透明度累加遮住人物。
+  if (frontOnly) {
+    const depth = new THREE.MeshBasicMaterial({ transparent: true, colorWrite: false });
+    for (const mesh of base.meshes) parts.push([mesh.geometry, depth]);
+  }
+  const pool = pools[type] = new Pool(parts, max);
+  if (frontOnly) for (const mesh of pool.meshes) {
+    if (!mesh.material.colorWrite) {
+      mesh.renderOrder = -1;
+      mesh.castShadow = false;
+    }
+  }
+  pools[type].onSide = base.onSide;
+}
+
 // ------------------------------------------------------------------ 物品
 export const items = [];
 let NOW = 0;

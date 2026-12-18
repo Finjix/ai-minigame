@@ -44,6 +44,8 @@ const result = await withPreview(game, '', page => page.evaluate(async () => {
 
   // 超出显示上限后继续收款，飞行中转向并花一笔，最后验证能全部付出。
   const wallet = h.cash ?? h.gold, limit = d.T.billDisplay ?? d.T.goldDisplay;
+  // 部分游戏的启动资金也在背包里，必须和这批测试收入一起结算。
+  const initial = wallet.n + wallet.pending;
   const from = [h.p[0] + 1, 1, h.p[1]];
   for (let i = 0; i < limit + 2; i++) wallet.receive(from, 1);
   while (wallet.pending) await frame();
@@ -59,16 +61,16 @@ const result = await withPreview(game, '', page => page.evaluate(async () => {
   await frame();
   const cancelled = !d.flow.touching && cancelledAt.every((v, i) => h.p[i] === v);
   let paid = 0;
-  while (wallet.n && paid < limit + 5) {
+  while (wallet.n && paid < initial + limit + 5) {
     wallet.pop().kill();
     paid++;
   }
-  return { checks, stopped, cancelled, inFlight, limit, full, paid, remaining: wallet.n };
+  return { checks, stopped, cancelled, inFlight, initial, limit, full, paid, remaining: wallet.n };
 }));
 
 console.log(game, result);
 for (const c of result.checks) assert.ok(c.moved && c.movementError < 1 && c.facingError < 1);
 assert.ok(result.stopped && result.cancelled && result.inFlight);
-assert.equal(result.full, result.limit + 2);
+assert.equal(result.full, result.initial + result.limit + 2);
 assert.equal(result.paid, result.full + 1);
 assert.equal(result.remaining, 0);
