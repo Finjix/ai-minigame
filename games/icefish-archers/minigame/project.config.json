@@ -1,0 +1,22 @@
+{
+  "description": "BJ-试玩20冰河渔场-连弩散射",
+  "packOptions": { "ignore": [ { "type": "file", "value": "index.html" }, { "type": "folder", "value": "dev" } ], "include": [] },
+  "setting": {
+    "urlCheck": false,
+    "es6": false,
+    "enhance": false,
+    "postcss": false,
+    "minified": false,
+    "coverView": false,
+    "showShadowRootInWxmlPanel": false,
+    "compileHotReLoad": false,
+    "useMultiFrameRuntime": true,
+    "babelSetting": { "ignore": [], "disablePlugins": [], "outputPath": "" },
+    "ignoreUploadUnusedFiles": true
+  },
+  "compileType": "game",
+  "appid": "wx12b276d6c469d640",
+  "projectname": "BJ-试玩20冰河渔场-连弩散射",
+  "condition": {},
+  "editorSetting": { "tabIndent": "insertSpaces", "tabSize": 2 }
+}

@@ -17,6 +17,28 @@
 | `dongpo-pork-nohall` | BJ-试玩09砂锅东坡肉-无食堂版 | `wxe424ba440e408dee` | 1.0.0 · 2026-12-14 |
 | `elevator-sushi` | BJ-试玩17电梯寿司 | `wxdc9d78bdeaca40ad` | 1.0.0 · 2026-12-18 |
 | `fishing-orders` | BJ-试玩18自动捞鱼订单对抗版 | `wxb9addc4824ea09a7` | 1.0.2 · 2026-12-18 |
+| `bear-fishing` | BJ-试玩19抢鱼之熊 | `wx4072cf8d477ed782` | 1.0.1 · 2026-12-22 |
+| `icefish-archers` | BJ-试玩20冰河渔场-连弩散射 | `wx12b276d6c469d640` | 1.0.1 · 2026-12-22 |
+
+### 2026-12-22 试玩 19、20 角色动作更新
+
+两款正式版均为 1.0.1，线上版本 ID 均为 2。表中为北京时间。北京表保留首次提审日期和试玩名称，更新「试玩预览」。刷新后已核对第 20、21 行的附件名均含 1.0.1。编辑期间列位置有变化，后续按表头定位。
+
+两款各通过 31 组玩法回归。微信模拟器正常包分别在 55.6 秒和 56.0 秒结束，5 秒后跳转。无 DOM 包滑动接管后均恢复自动玩并通关。iOS、安卓真机和外放音效未验证。
+
+| 正式版名称 | 上传包字节数 | 提审 | 上线 | 开发版 ID | 正式版 ID |
+|---|---:|---|---|---|---|
+| BJ-试玩19抢鱼之熊-1.0.1 | 1,248,678 | 17:51:47 | 17:51:48 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfrftjkUcA0od6RtlmU0` | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRhpEKLohfYSxWrEhpkOo` |
+| BJ-试玩20冰河渔场-连弩散射-1.0.1 | 3,968,195 | 17:51:49 | 17:51:51 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfpMERFlxhCSYRe8N8xA` | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRhrWTcfNLa6Pqt4qNBOU` |
+
+### 2026-12-22 正式发布记录
+
+试玩 19、20 首次发布 1.0.0，线上版本 ID 均为 1。以下为北京时间，北京表日期取首次提交审核时间。
+
+| 试玩 | 上传包字节数 | 提审 | 上线 | 开发版 ID | 正式版 ID |
+|---|---:|---|---|---|---|
+| 19 | 1,246,536 | 17:28:34 | 17:28:36 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfrftjkUcA0myZWsevYs` | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRhpEKLohfYS-hVtzxiM8` |
+| 20 | 3,966,106 | 17:28:37 | 17:28:39 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfpMERFlxhCflvWLh_Sg` | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRhrWTcfNLa6Bud0cW-jw` |
 
 ### 2026-12-18 试玩 18 厨师尺寸调整
 
