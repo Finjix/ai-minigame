@@ -18,7 +18,14 @@
 | `elevator-sushi` | BJ-试玩17电梯寿司 | `wxdc9d78bdeaca40ad` | 1.0.0 · 2026-12-18 |
 | `fishing-orders` | BJ-试玩18自动捞鱼订单对抗版 | `wxb9addc4824ea09a7` | 1.0.2 · 2026-12-18 |
 | `bear-fishing` | BJ-试玩19抢鱼之熊 | `wx4072cf8d477ed782` | 1.0.1 · 2026-12-22 |
-| `icefish-archers` | BJ-试玩20冰河渔场-连弩散射 | `wx12b276d6c469d640` | 1.0.1 · 2026-12-22 |
+| `icefish-archers` | BJ-试玩20冰河渔场-连弩散射 | `wx12b276d6c469d640` | 1.0.2 · 2026-12-22 |
+
+### 2026-12-22 试玩 20 背弩调整
+
+正式版 `BJ-试玩20冰河渔场-连弩散射-1.0.2`，线上版本 ID 3，上传包 3,960,001 字节。北京时间 19:52:21 提审，19:52:22 上线。收弩后固定弩身、弩弦和箭的挂点。
+
+- 开发版 `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfpMERFlxhCVAGnH7cF0`
+- 正式版 `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRhrWTcfNLa6KQulnE_f8`
 
 ### 2026-12-22 试玩 19、20 角色动作更新
 

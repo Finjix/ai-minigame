@@ -39,5 +39,6 @@ const read=name=>JSON.parse(fs.readFileSync(base+'actors/'+name+'.json','utf8'))
 const gestures=read('gestures');
 gestures.aim=Array.from({length:42},(_,i)=>gestures.aim[i]);
 delete gestures.neck;
-const harness=read('harness').filter(a=>a[0]<815);
+// Frame 551 is the neutral back mount. Keep the six local pose components only.
+const harness=read('harness').find(([frame])=>frame===551).slice(1);
 for(const [name,data] of Object.entries({gestures,harness}))fs.writeFileSync('games/icefish-archers/src/original/'+name+'.json',JSON.stringify(data)+'\n');

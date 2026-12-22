@@ -1,29 +1,17 @@
 /** Trigger pulls, two-part bowstrings, and the fast-moving bolts over the river. */
 import * as T from 'three';
-import {at,rotate,mix,sat,ease,rad,pi,pivot,rod,up,makePart,instanced} from './stage.js';
+import {at,mix,ease,pi,pivot,rod,up,makePart,instanced} from './stage.js';
 
-import straps from './harness.json';
+import stowed from './harness.json';
 import gestures from './gestures.json';
-
-function harness(f){
-  let lo=0,hi=straps.length-1;
-  while(hi-lo>1){
-    const k=(lo+hi)>>1;
-    if(straps[k][0]<=f)lo=k;else hi=k;
-  }
-  const a=straps[lo],b=straps[hi];
-  const h=sat((f-a[0])/(b[0]-a[0]));
-  return a.slice(1).map((x,j)=>mix(x,b[j+1],h));
-}
 
 export function bow(parent,library,paint){
   const cradle=pivot(parent,'Pivot • maple bow');
   const stock=makePart(cradle,library,'Crossbow',paint);
   const arrow=makePart(cradle,library,'NockedBolt',paint);
   const strings=[-1,1].map(s=>makePart(cradle,library,'StringHalf',paint));
-  const idle=harness(551),carry=harness(748);
-  return function pose({aim=0,punch=0,kick=0,draw=1,loaded=true,bob=0,step=0,run=0,haul=0,wait=0,
-    facing=0,chief=false,greet=0,bank=0,sweep=0}){
+  return function pose({aim=0,punch=0,kick=0,draw=1,loaded=true,bob=0,wait=0,
+    facing=0,chief=false,greet=0,sweep=0}){
     const shoot=[-.168-.007*kick,-.932+.051*kick+.104*punch,1.017+bob-.066*kick+.12*punch,
       .119-.104*punch,.33,.59+sweep];
     const home=ease(.03,.749,facing);
@@ -37,18 +25,13 @@ export function bow(parent,library,paint){
       const a=gestures.aim[j%20],b=gestures.aim[(j+1)%20];
       q=a.map((v,i)=>mix(v,b[i],t-j));
       q[2]+=bob;q[5]+=sweep;
-      arrow.position.z=-q[6];
+      arrow.position.z=-mix(gestures.aim[0][6],q[6],aim);
       if(aim<1){
-        // Sample the actual strap positions by gait rather than looping the film clock.
-        const swing=Math.sin(step-.52);
-        const light=harness(488+10*swing),heavy=harness(684+18*swing);
+        // The back mount follows the leader's facing, independent of gait and cargo.
         const around=Math.sin(pi*aim);
-        for(let i=0;i<6;i++){
-          const back=mix(mix(idle[i],carry[i],haul),mix(light[i],heavy[i],haul),run);
-          q[i]=mix(back,q[i],aim);
-        }
-        q[0]+=.27*bank-1.19*around;
-        q[2]+=.55*around+.37*bob*(1-aim);
+        for(let i=0;i<6;i++)q[i]=mix(stowed[i],q[i],aim);
+        q[0]-=1.19*around;
+        q[2]+=.55*around;
         q[5]-=.62*around;
       }
     }

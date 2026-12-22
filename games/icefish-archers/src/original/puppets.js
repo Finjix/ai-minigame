@@ -136,7 +136,7 @@ export function makeRig(stage,library,shadows,paint,label,{chief=false,cook=fals
         }
         setArm(i,e,w,p,(haul>.4&&reach>.18)||raised>.38);
       }
-      if(armBow)armBow({aim,bob,step,run,haul,wait,chief,facing:yaw,greet:wave,bank,sweep,...(fire||{})});
+      if(armBow)armBow({aim,bob,wait,chief,facing:yaw,greet:wave,sweep,...(fire||{})});
       shadows.add(x+.147,y-.049,z,1.234,.985,yaw-.487);
       shadows.add(x-.14,y+.012,z,.867,.694,yaw);
     },

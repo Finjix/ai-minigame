@@ -328,24 +328,39 @@ if(process.argv.includes('--view')){
   await withPreview('icefish-archers','',async page=>{
     const samples=await page.evaluate(()=>new Promise(resolve=>{
       const d=window.__dbg,g=d.GM.G,h=g.hero,scene=d.world.scene;
-      const hood=scene.getObjectByName('HeroHood'),frames=[];
+      const leader=scene.getObjectByName('Leader'),hood=leader.getObjectByName('HeroHood'),frames=[];
+      const bow=leader.getObjectByName('Crossbow').parent,bolt=leader.getObjectByName('NockedBolt');
+      // Measure the entire stowed assembly relative to the player, even while turning.
+      const inverse=leader.matrixWorld.clone(),local=inverse.clone();
+      const backPose=()=>{
+        inverse.copy(leader.matrixWorld).invert();
+        return bow.children.flatMap(o=>local.multiplyMatrices(inverse,o.matrixWorld).toArray());
+      };
       const after=scene.onAfterRender;
       scene.onAfterRender=()=>{
         const {x,y}=hood.position,r=hood.rotation;
         if(g.aim&&!h.run&&g.t>1.95&&g.t<3.5||!g.aim&&h.run>.95){
           const mode=g.aim?'aim':g.fish||g.tray||g.lifting||g.plateFlight?'haul':'run';
-          frames.push({mode,t:g.t,x,y,stride:Math.abs(Math.sin(h.phase)),pitch:r.x,yaw:r.y,roll:r.z});
+          frames.push({mode,t:g.t,x,y,stride:Math.abs(Math.sin(h.phase)),pitch:r.x,yaw:r.y,roll:r.z,
+            back:h.motion.aim===0?backPose():null,bolt:bolt.position.z});
         }
         if(g.t>=12){scene.onAfterRender=after;resolve(frames)}
       };
     }));
     const meanY=frames=>frames.reduce((s,p)=>s+p.y,0)/frames.length;
+    const mounted=samples.filter(p=>p.back);
+    for(const mode of ['run','haul'])assert.ok(mounted.filter(p=>p.mode===mode).length>=6,mode+' stowed samples');
+    const baseline=mounted[0].back;
+    const drift=Math.max(...mounted.map(p=>Math.max(...p.back.map((x,i)=>Math.abs(x-baseline[i])))));
+    assert.ok(drift<1e-6,'stowed crossbow drift '+drift);
+    log('icefish-archers stowed crossbow',mounted.length,'samples, max drift',drift);
     for(const mode of ['aim','run','haul']){
       const seq=samples.filter(p=>p.mode===mode);
       assert.ok(seq.length>=6,mode+' head samples');
       const range=k=>Math.max(...seq.map(p=>p[k]))-Math.min(...seq.map(p=>p[k]));
       assert.ok(seq.every(p=>Math.abs(p.pitch+.30)<.06&&Math.abs(p.yaw)<.07&&Math.abs(p.roll)<.04));
       if(mode==='aim'){
+        assert.ok(range('bolt')>.1,'nocked bolt no longer draws');
         assert.ok(range('y')>.01&&range('y')<.06,'no steady breathing during volleys');
         for(let i=1;i<seq.length;i++){
           const a=seq[i-1],b=seq[i];
