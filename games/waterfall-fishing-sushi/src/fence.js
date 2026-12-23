@@ -4,7 +4,7 @@
 //   新圆木上每个点 = 参考圆木上相同相对位置的点，投到烘焙相机里取色。圆木晃的时候颜色跟着木头走
 import * as THREE from 'three';
 import { L } from './config.js';
-import { scene, BAKE_VP, U, envMat, GRADE_GLSL } from './world.js';
+import { scene, BAKE_VP, U, envMat, GRADE_GLSL, meta } from './world.js';
 import { makeChar } from './chars.js';
 import { actor, stepActor } from './custactions.js';
 import { hash } from '../../../shared/playable/util.js';
@@ -16,7 +16,7 @@ const FZ = L.plaza[3];   // 栅栏线（院子南边）
 const SEGS = [[-4.565, -1.45], [2.1, 4.174]];
 // 参考圆木：西边那段 [-4.565, -2.54] → [-4.565, 8.0]（35 段）靠南的几根：和南段直接连着、颜色一样，背后是雪地，前面没有东西挡
 //   （北边那段背后是水，顶面边上会采到水的青色，顶上还积着雪，和南段两头接不上）
-const REF = [28, 29, 30].map((i) => [-4.565, -0.01, -2.54 + i * ((FZ + 2.54) / 35)]);
+const sideLogs = [28, 29, 30].map((i) => [-4.565, -0.01, -2.54 + i * ((FZ + 2.54) / 35)]);
 
 const VS = `varying vec3 vL; void main(){ vL = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const FS = `precision highp float; uniform sampler2D tCol; uniform mat4 uVP; uniform vec3 uRef; uniform float uGlow; uniform vec2 uRes; uniform float uVig; uniform vec4 uGr; varying vec3 vL;
@@ -34,6 +34,10 @@ const logs = [], row = [];
 let P = null, emo = null;
 export function buildFence(protos, emoList) {
   P = protos; emo = emoList;
+  // 正面看院子时西墙的木桩前后重叠，改取朝向相机的北墙。
+  const REF = meta.F[0] === 0
+    ? [3, 4, 5].map(i => [-4.565 + i * (4.565 - 0.85) / 12, -0.01, -2.54])
+    : sideLogs;
   const geo = new THREE.CylinderGeometry(LOG_R, LOG_R, LOG_H, 14, 1); geo.translate(0, LOG_H / 2, 0);
   let k = 0;
   SEGS.forEach(([x0, x1], si) => {

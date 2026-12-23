@@ -6,7 +6,7 @@
 
 滑到湖边停下，主角撒网并收鱼。托着鱼沿雪道回营地，白熊会冲过来，一次最多抢走 3 条。将余鱼送到长桌，切成鱼排交给顾客。钱从顾客身上直接飞向主角，离开柜台也能收。沿黄箭头到木屋前的招募地砖付款，地砖和上方气泡同步显示剩余价格。雇来的护卫会跟随并投矛拦熊。
 
-[试玩 21 鳄鱼突袭](../bear-fishing-croc/README.md)复用本版的营地、角色和卖鱼流程，在自己的入口调整湖岸和护卫位置、加入鳄鱼。试玩 19 沿用全长雪道和原来的白熊出场节奏。用 `node tools/build.mjs bear-fishing bear-fishing-croc` 分别打包，启动预览服务后用 `node tools/marketcheck.mjs --view` 对照两版。
+[试玩 21 鳄鱼突袭](../bear-fishing-croc/README.md)复用本版的营地、角色和卖鱼流程。两版通过[启动函数](src/start.js)分别指定追击者。试玩 19 沿用全长雪道和白熊，试玩 21 缩短雪道，在湖中、雪道和双塔前都使用鳄鱼。用 `node tools/build.mjs bear-fishing bear-fishing-croc` 分别打包，启动预览服务后用 `node tools/marketcheck.mjs --view` 对照两版。
 
 | 源工程参考帧 | 自动玩约用时 | 花费 | 结果 |
 |---|---:|---:|---|

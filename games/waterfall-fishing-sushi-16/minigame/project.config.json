@@ -1,0 +1,22 @@
+{
+  "description": "BJ-试玩16瀑布捞鱼寿司版-纵向视角",
+  "packOptions": { "ignore": [ { "type": "file", "value": "index.html" }, { "type": "folder", "value": "dev" } ], "include": [] },
+  "setting": {
+    "urlCheck": false,
+    "es6": false,
+    "enhance": false,
+    "postcss": false,
+    "minified": false,
+    "coverView": false,
+    "showShadowRootInWxmlPanel": false,
+    "compileHotReLoad": false,
+    "useMultiFrameRuntime": true,
+    "babelSetting": { "ignore": [], "disablePlugins": [], "outputPath": "" },
+    "ignoreUploadUnusedFiles": true
+  },
+  "compileType": "game",
+  "appid": "wx3377e4da27fbda06",
+  "projectname": "BJ-试玩16瀑布捞鱼寿司版-纵向视角",
+  "condition": {},
+  "editorSetting": { "tabIndent": "insertSpaces", "tabSize": 2 }
+}

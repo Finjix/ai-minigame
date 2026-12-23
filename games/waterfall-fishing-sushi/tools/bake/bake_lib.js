@@ -59,9 +59,14 @@ export function applyHide(extraKeep = []) {
 
 // ---- big camera: far perspective (≈ orthographic), same orientation as the film camera
 const UP = new THREE.Vector3(0, 1, 0);
-export function frame({ center, uMin, uMax, vMin, vMax, ppm, D = 3000 }) {
+export function frame({ center, uMin, uMax, vMin, vMax, ppm, D = 3000, backXZ }) {
   const C = new THREE.Vector3(center[0], 0, center[1]);
   const F = BACK.clone().negate();
+  // 只改水平朝向，保留成片俯角。backXZ 是目标指向相机的水平单位向量。
+  if (backXZ) {
+    const length = Math.hypot(F.x, F.z);
+    F.set(-backXZ[0] * length, F.y, -backXZ[1] * length);
+  }
   const R = new THREE.Vector3().crossVectors(F, UP).normalize();
   const U = new THREE.Vector3().crossVectors(R, F).normalize();
   // shift the look point so the [uMin,uMax]x[vMin,vMax] window is centered
@@ -183,7 +188,7 @@ export function renderColor(x, y, w, h) {
 }
 
 // ---- tiled bake into big canvases; tiles are 1080x1920 renders, we keep the inner part (margin) to avoid bloom/edge seams
-export async function bakeAll({ margin = 64, onlyAux = false, colorName = 'color', colorOnly = false } = {}) {
+export async function bakeAll({ margin = 64, onlyAux = false, colorName = 'color', colorOnly = false, dir = 'env' } = {}) {
   const c = B.cam, TW = 1080, TH = 1920, SW = TW - 2 * margin, SH = TH - 2 * margin;
   const big = document.createElement('canvas'); big.width = c.fullW; big.height = c.fullH; const g = big.getContext('2d');
   const dep = new Uint8ClampedArray(c.fullW * c.fullH * 4), flow = new Uint8ClampedArray(c.fullW * c.fullH * 4);
@@ -212,11 +217,11 @@ export async function bakeAll({ margin = 64, onlyAux = false, colorName = 'color
   const toPng = (data) => { const cv = document.createElement('canvas'); cv.width = c.fullW; cv.height = c.fullH; cv.getContext('2d').putImageData(new ImageData(data, c.fullW, c.fullH), 0, 0); return cv; };
   const save = async (cv, p, type = 'image/png') => { const b = await new Promise((r) => cv.toBlob(r, type, 0.95)); const res = await fetch('/_save?p=' + p, { method: 'POST', body: b }); return res.text(); };
   const out = {};
-  if (!onlyAux) out.color = await save(big, 'env/' + colorName + '.png');
+  if (!onlyAux) out.color = await save(big, dir + '/' + colorName + '.png');
   if (colorOnly) { resetCam(); return out; }
-  out.dep = await save(toPng(dep), 'env/depth.png');
-  out.flow = await save(toPng(flow), 'env/flow.png');
-  out.meta = await (await fetch('/_save?p=env/meta.json', { method: 'POST', body: JSON.stringify(B.cam, null, 1) })).text();
+  out.dep = await save(toPng(dep), dir + '/depth.png');
+  out.flow = await save(toPng(flow), dir + '/flow.png');
+  out.meta = await (await fetch('/_save?p=' + dir + '/meta.json', { method: 'POST', body: JSON.stringify(B.cam, null, 1) })).text();
   return out;
 }
 

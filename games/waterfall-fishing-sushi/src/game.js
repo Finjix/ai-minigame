@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { moveManual } from '../../../shared/playable/joystick.js';
 import { createWallet } from '../../../shared/playable/wallet.js';
 import { L, T, ORDER, WATER_Y, variant } from './config.js';
-import { scene, camera, toUI, SUN, realLook } from './world.js';
+import { scene, meta, SUN, realLook } from './world.js';
 import { Item, Stack, items, updateItems, SIZE, bakedGeo } from './items.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeChar } from './chars.js';
@@ -69,7 +69,10 @@ export function build(protos, tex) {
   intake = new Stack(() => [L.intake[0], top, L.intake[1], Math.PI / 2], SIZE.fish.thick);
   outStack = new Stack(() => [L.outStack[0][0], top, L.outStack[0][1], Math.PI / 2], SIZE.pack.h, { cols: [[0, 0], [0, L.outStack[1][1] - L.outStack[0][1]]] });
   // 地块
-  for (const id of ORDER) { const d = L.pads[id]; tiles[id] = new Tile(id, d.c, d.price, d.icon, [d.c[0] - 0.5, d.c[1] - 0.866]); }
+  for (const id of ORDER) {
+    const { c, price, icon } = L.pads[id];
+    tiles[id] = new Tile(id, c, price, icon, [c[0] + meta.F[0], c[1] + meta.F[2]]);
+  }
   tiles[ORDER[0]].show(0);
   // 交接区圆圈
   const fishIcon = iconTex((g) => { g.save(); g.translate(64, 64); g.rotate(-0.4); g.fillStyle = 'rgba(255,255,255,0.75)'; g.beginPath(); g.ellipse(0, 0, 40, 16, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(34, 0); g.lineTo(56, -16); g.lineTo(56, 16); g.closePath(); g.fill(); g.restore(); });

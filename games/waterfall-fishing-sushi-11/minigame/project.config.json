@@ -1,5 +1,5 @@
 {
-  "description": "BJ-试玩11瀑布捞鱼寿司版-衍生02",
+  "description": "BJ-试玩11瀑布捞鱼寿司版-回转寿司",
   "packOptions": { "ignore": [ { "type": "file", "value": "index.html" }, { "type": "folder", "value": "dev" } ], "include": [] },
   "setting": {
     "urlCheck": false,
@@ -15,8 +15,8 @@
     "ignoreUploadUnusedFiles": true
   },
   "compileType": "game",
-  "appid": "wx75786dc63b21f1bc",
-  "projectname": "BJ-试玩11瀑布捞鱼寿司版-衍生02",
+  "appid": "wx6eb136b99c9b4734",
+  "projectname": "BJ-试玩11瀑布捞鱼寿司版-回转寿司",
   "condition": {},
   "editorSetting": { "tabIndent": "insertSpaces", "tabSize": 2 }
 }

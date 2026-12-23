@@ -13,8 +13,8 @@ const skin=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,flatSh
 
 // The hinge is the origin, with the snout along +Z. Octagonal sections
 // keep the broad bridge of the nose and its flat jaw readable from above.
-function model(scene){
-  const root=anchor(scene,'Crocodile');
+export function model(scene,land=false){
+  const root=anchor(scene,land?'Trail crocodile':'Crocodile');
   const upper=link(root,'Croc • snout',b=>{
     b.lathe([[-.37,.09,.06,-.11,olive],[-.12,.47,.23,-.16,jade],
       [.32,.49,.245,-.17,grass],[.62,.36,.13,-.095,jade],
@@ -47,7 +47,7 @@ function model(scene){
       b.box(olive,0,.34-.032*j*j,-.438-.412*j,.56-.082*j,.21,.244,rot(-.32));
   },skin);
   const legs=[];
-  for(const s of sides)for(const front of [true,false]){
+  if(!land)for(const s of sides)for(const front of [true,false]){
     const foot=link(back,'Croc • paddle '+s,b=>{
       b.box(jade,s*.158,-.014,-.046,.443,.175,.208,rot(0,.33*s));
       b.box(olive,s*.32,-.052,-.208,.19,.126,.338,rot(0,-.27*s));

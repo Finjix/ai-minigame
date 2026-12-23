@@ -20,6 +20,27 @@ npm run serve
 
 命令中的 `underwater-log` 可换成下表的目录名。只运行已有游戏时无需源工程。
 
+## 自动游玩内录
+
+安装上述依赖，确保本机可运行 Edge、`ffmpeg` 和 `ffprobe`。工具直接读取各游戏的 `minigame/`，无需启动预览服务。改过源码时先重新打包。
+
+```powershell
+# 单款，默认输出到 build/videos/
+node tools/record.mjs waterfall-fishing-sushi
+
+# 多款，按顺序录制到指定目录
+node tools/record.mjs waterfall-fishing-sushi dongpo-pork dongpo-pork-nohall --out D:/试玩内录
+
+# 独立 HTML 试玩包
+node tools/record.mjs --html D:/GOFCN_拉网捕鱼_试玩.html D:/GOFCN44065_围炉煮冰_试玩.html --out D:/试玩内录
+```
+
+[内录工具](tools/record.mjs)逐帧读取 WebGL 画布，同步混合游戏配乐和音效，从加载页录到结束页自动跳转前。输出竖屏 MP4，720×1280、30 fps、H.264 CRF 22，音频为 AAC 双声道、44.1 kHz、目标 192 kbps。默认保留同名文件，重录覆盖时加 `--overwrite`。
+
+新游戏需保留现有的 `window.__dbg` 调试接口、通关标记 `GM.G.endAt` 和试玩外壳的结束与跳转回调。未通关、结束页不足、混音静音或成片解码失败时停止，临时文件留在 `build/<游戏名>/record-*/` 供排查。
+
+`--html` 适用于拉网捕鱼、围炉煮冰这类资源内嵌的试玩包。工具只读原文件，先录制加载页，再合成 `#wrap` 的 WebGL 场景与 `#ui` 的画布。通过 `window.READY` 判断加载完成，接收 `super_html.game_end` 和 `download`，拦截跳转并从结束回调起保留 5 秒动画。旧包不提供仓库游戏的通关标记，需结合时长和画面检查是否超时。临时文件在 `build/html/`。
+
 ## 小游戏
 
 | 目录名 | 玩法与资源说明 | 适合参考的做法 |
@@ -27,13 +48,18 @@ npm run serve
 | `waterfall-fishing` | [瀑布捞鱼](games/waterfall-fishing/README.md) · 下塘捕鱼、加工、卖货、雇工 | V17 写实合成、栅栏互动、人群动作 |
 | `underwater-log` | [水下巨木](games/underwater-log/README.md) · 磨木、添柴、烤肉、升级柜台 | V20 写实投影、背包排布、自动寻路 |
 | `waterfall-fishing-sushi` | [瀑布捞鱼 · 寿司版](games/waterfall-fishing-sushi/README.md) | V17 卡通换皮、重烘材质与配乐替换 |
-| `waterfall-fishing-sushi-10` | [BJ-试玩10瀑布捞鱼寿司版-衍生01](games/waterfall-fishing-sushi-10/README.md) · 金鱼和现做寿司 | 一网最多捞三条、金鱼切三盘、柜台自动加热鱼片做寿司 |
-| `waterfall-fishing-sushi-11` | [BJ-试玩11瀑布捞鱼寿司版-衍生02](games/waterfall-fishing-sushi-11/README.md) · 回转寿司 | 鱼片须经六格烤炉加热成寿司，回转台自动出餐，顾客取餐付款 |
+| `waterfall-fishing-sushi-10` | [BJ-试玩10瀑布捞鱼寿司版-金鱼多捞](games/waterfall-fishing-sushi-10/README.md) · 金鱼和现做寿司 | 一网最多捞三条、金鱼切三盘、柜台自动加热鱼片做寿司 |
+| `waterfall-fishing-sushi-11` | [BJ-试玩11瀑布捞鱼寿司版-回转寿司](games/waterfall-fishing-sushi-11/README.md) · 回转寿司 | 鱼片须经六格烤炉加热成寿司，回转台自动出餐，顾客取餐付款 |
+| `waterfall-fishing-sushi-12` | [BJ-试玩12瀑布捞鱼寿司版-镜像](games/waterfall-fishing-sushi-12/README.md) | 05 左右镜像，捞鱼、切鱼装盒、柜台售卖 |
+| `waterfall-fishing-sushi-13` | [BJ-试玩13瀑布捞鱼寿司版-金鱼多捞镜像](games/waterfall-fishing-sushi-13/README.md) | 10 左右镜像，金鱼、一网多捞、柜台自动加热 |
+| `waterfall-fishing-sushi-14` | [BJ-试玩14瀑布捞鱼寿司版-回转寿司镜像](games/waterfall-fishing-sushi-14/README.md) | 11 左右镜像，六格烤炉在左边，回转台出餐 |
+| `waterfall-fishing-sushi-15` | [BJ-试玩15瀑布捞鱼寿司版-横向视角](games/waterfall-fishing-sushi-15/README.md) | 05 横向视角，向右下水，向左送餐 |
+| `waterfall-fishing-sushi-16` | [BJ-试玩16瀑布捞鱼寿司版-纵向视角](games/waterfall-fishing-sushi-16/README.md) | 05 纵向视角，向上下水，向下送餐 |
 | `elevator-sushi` | [BJ-试玩17电梯寿司](games/elevator-sushi/README.md) | 楼上雇厨师，滑到楼下装盒卖寿司，雇帮手、铺传送带，触发寿司洪流 |
 | `fishing-orders` | [BJ-试玩18自动捞鱼订单对抗版](games/fishing-orders/README.md) | 水轮捞鱼、加工送单，击退偷鱼者，建围墙、双传送带和箭塔，打通货车码头 |
 | `bear-fishing` | [BJ-试玩19抢鱼之熊](games/bear-fishing/README.md) | 冰湖撒网、运鱼过熊群，卖鱼排雇护卫、建双哨塔和自动运鱼带 |
 | `icefish-archers` | [BJ-试玩20冰河渔场-连弩散射](games/icefish-archers/README.md) | 普通版渔场，四排鱼群、五箭连射，招六名弓手，接通两条传送带，扩建汤锅区 |
-| `bear-fishing-croc` | [BJ-试玩21抢鱼之熊-鳄鱼突袭](games/bear-fishing-croc/README.md) | 看鳄鱼巡湖捕食，等它游远再靠岸撒网，抢在扑咬前带鱼回营 |
+| `bear-fishing-croc` | [BJ-试玩21抢鱼之熊-鳄鱼突袭](games/bear-fishing-croc/README.md) | 等大鳄鱼游远再撒网，躲开雪道上的小鳄鱼，雇护卫、建双塔守住运鱼路线 |
 | `underwater-log-q` | [水下巨木 · Q 版](games/underwater-log-q/README.md) | V21 卡通换皮、按原版清单匹配网格 |
 | `icefish-tanghulu` | [瀑布捕鱼 · 糖葫芦版](games/icefish-tanghulu/README.md) · 砸冰取串、熬糖、卖货、建坝 | 独立玩法、时间线导出、冰面折射 |
 | `dongpo-pork` | [砂锅东坡肉 · 有食堂版](games/dongpo-pork/README.md) · 投柴生火、打包卖货、顾客进食堂 | D14 写实底图、解锁补丁、风雪、多种居民 |

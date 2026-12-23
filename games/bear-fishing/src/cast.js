@@ -542,7 +542,7 @@ class PolarCoat extends THREE.MeshStandardMaterial {
       #include <opaque_fragment>`);
   }
 }
-const polarCoat=new PolarCoat();
+const polarCoat=/* @__PURE__ */ new PolarCoat();
 class PolarEdge extends THREE.MeshStandardMaterial {
   constructor(){super({side:THREE.BackSide});}
   onBeforeCompile(program){
@@ -552,7 +552,7 @@ class PolarEdge extends THREE.MeshStandardMaterial {
       'outgoingLight=vec3(.089,.082,.106)+emissive*.22;\n#include <opaque_fragment>');
   }
 }
-const polarEdge=new PolarEdge();
+const polarEdge=/* @__PURE__ */ new PolarEdge();
 function bearBody(b){
   // High haunch, narrower lumbar arch, scapular ridge and a deep throat.
   b.lathe([

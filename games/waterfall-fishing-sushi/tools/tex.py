@@ -71,22 +71,23 @@ def atlas_crop(src, rect, dst, size, mul=1.0, q=88):
     print(dst, os.path.getsize(dst))
 
 
-TW = os.environ.get('TW_ROOT', 'D:/V17寿司版_工程包_1111')
-A = os.path.join(OUT, 'tex')
-# 厨师 JueSeD_chef（原始网格 602 面）：UV 只占 citizen 图集里 u 0.627–0.687、v 0.921–1.0 一小块。
-#   UV 空间烘焙在 uvRemap 时没按裁剪框渲（只烘到角上一块，其余被均色填成灰 = 白模），所以直接从图集裁；材质 MasterMaterial_Inst20 = 图集 × 1.5
-CHEF_UV = [0.62655 - 0.002, 0.92093 - 0.002, 0.68736 - 0.62655 + 0.004, 1.00011 - 0.92093 + 0.004]
-atlas_crop(os.path.join(TW, 'assets/chars/tex/citizen.png'), CHEF_UV, f'{A}/chef.jpg', 256, mul=1.5)
-if os.environ.get('TEX_ONLY') == 'chef': sys.exit(0)
-albedo(['chars/hero_body.png', 'chars/hero_eye.png'], f'{A}/hero_body.jpg', 2048, 86)   # 主角原始贴图 2048，保持原始精度
-albedo(['chars/hero_lan.png'], f'{A}/hero_lan.jpg', 2048, 86)
-albedo(['chars/fisher_body.png', 'chars/fisher_eye.png'], f'{A}/fisher_body.jpg', 512)
-albedo(['chars/fisher_lan.png'], f'{A}/fisher_lan.jpg', 1024)
-albedo(['chars/cust_body.png'], f'{A}/cust.jpg', 512)
-albedo(['chars/cust_eye.png'], f'{A}/cust_eye.jpg', 128)
-albedo(['props/fish_body.png'], f'{A}/fish.jpg', 256)
-albedo(['props/pack_food.png'], f'{A}/pack_food.jpg', 256)
-albedo(['props/cash_bill.png'], f'{A}/cash.jpg', 128)
+if os.environ.get('TEX_ONLY') != 'env':
+    TW = os.environ.get('TW_ROOT', 'D:/V17寿司版_工程包_1111')
+    A = os.path.join(OUT, 'tex')
+    # 厨师 JueSeD_chef（原始网格 602 面）：UV 只占 citizen 图集里 u 0.627–0.687、v 0.921–1.0 一小块。
+    #   UV 空间烘焙在 uvRemap 时没按裁剪框渲（只烘到角上一块，其余被均色填成灰 = 白模），所以直接从图集裁；材质 MasterMaterial_Inst20 = 图集 × 1.5
+    CHEF_UV = [0.62655 - 0.002, 0.92093 - 0.002, 0.68736 - 0.62655 + 0.004, 1.00011 - 0.92093 + 0.004]
+    atlas_crop(os.path.join(TW, 'assets/chars/tex/citizen.png'), CHEF_UV, f'{A}/chef.jpg', 256, mul=1.5)
+    if os.environ.get('TEX_ONLY') == 'chef': sys.exit(0)
+    albedo(['chars/hero_body.png', 'chars/hero_eye.png'], f'{A}/hero_body.jpg', 2048, 86)   # 主角原始贴图 2048，保持原始精度
+    albedo(['chars/hero_lan.png'], f'{A}/hero_lan.jpg', 2048, 86)
+    albedo(['chars/fisher_body.png', 'chars/fisher_eye.png'], f'{A}/fisher_body.jpg', 512)
+    albedo(['chars/fisher_lan.png'], f'{A}/fisher_lan.jpg', 1024)
+    albedo(['chars/cust_body.png'], f'{A}/cust.jpg', 512)
+    albedo(['chars/cust_eye.png'], f'{A}/cust_eye.jpg', 128)
+    albedo(['props/fish_body.png'], f'{A}/fish.jpg', 256)
+    albedo(['props/pack_food.png'], f'{A}/pack_food.jpg', 256)
+    albedo(['props/cash_bill.png'], f'{A}/cash.jpg', 128)
 
 # ---- env
 E = os.path.join(BAKE, 'env')

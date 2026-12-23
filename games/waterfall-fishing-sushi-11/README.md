@@ -1,4 +1,4 @@
-# BJ-试玩11瀑布捞鱼寿司版-衍生02
+# BJ-试玩11瀑布捞鱼寿司版-回转寿司
 
 从[试玩 05](../waterfall-fishing-sushi/README.md)衍生。在瀑布下捞鱼，上岸交给厨师，拿起切好的鱼片送到右侧烤炉。加热完成后，寿司自动进入回转台。玩家放下最后一盘即可离开，顾客拿到寿司后直接付款。
 
@@ -18,7 +18,7 @@
 
 ## 工程和复测
 
-[入口](src/main.js)依次导入微信适配、[配置](src/config.js)和 05 的主循环。[回转台](src/carousel.js)用同一条闭合轨迹计算履带、格位和取餐坐标。[烤炉](src/grill.js)和 10 的柜台共用[加热逻辑](../waterfall-fishing-sushi/src/griddle.js)。[鱼片](../waterfall-fishing-sushi/src/fillets.js)取自 05 寿司模型外层鱼肉，成品复用原寿司盒。微信[工程](minigame/)使用测试号。
+[入口](src/main.js)依次导入微信适配、[配置](src/config.js)和 05 的主循环。[回转台](src/carousel.js)用同一条闭合轨迹计算履带、格位和取餐坐标。[烤炉](src/grill.js)和 10 的柜台共用[加热逻辑](../waterfall-fishing-sushi/src/griddle.js)。[鱼片](../waterfall-fishing-sushi/src/fillets.js)取自 05 寿司模型外层鱼肉，成品复用原寿司盒。微信[工程](minigame/)使用试玩 AppID `wx6eb136b99c9b4734`，2026-12-15 上传[开发版 1.0.0](../../docs/tryplay-upload.md)。
 
 基础资源按 [05 的烘焙说明](../waterfall-fishing-sushi/README.md#重新烘焙寿司版)处理。第一条命令从原模型烘焙两款共用的鱼片图标。浏览器回归前另开终端运行 `node tools/serve.mjs`，两项专用回归均检查 10 和 11。
 

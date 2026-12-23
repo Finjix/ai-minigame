@@ -84,8 +84,9 @@ function watch() {
   };
 }
 
+const offset = process.argv.includes('--mirror') ? 3 : 0;
 for (const n of [10, 11]) {
-  const game = 'waterfall-fishing-sushi-' + n;
+  const game = 'waterfall-fishing-sushi-' + (n + offset);
   const result = await withPreview(game, 'speed=3', async page => {
     await page.waitForFunction(() => window.__dbg.flow.jumped, { timeout: 90000 });
     return page.evaluate(() => window.stats);

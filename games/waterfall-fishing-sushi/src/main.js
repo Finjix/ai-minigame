@@ -97,7 +97,7 @@ function touchStart(p) {
 }
 function touchMove(p) {
   if (p.id !== joy.id) return; const [x, y] = toL(p);
-  joy.move(x, y, world.meta);
+  joy.move(x, y, world.inputAxes);
 }
 function touchEnd(p) { if (p.id === joy.id) releaseJoy(); }
 function releaseJoy() {

@@ -17,7 +17,33 @@ let view,paint;
 export const atlas=()=>({});
 export function draw(t,layout){view.draw(layout)}
 export function beforeRender(t,focus){paint(t,focus);view.frame(t);axesAt(world.inputAxes,G.hero.p)}
-export async function build(){
+export function drawBear(scene,fish,burst){
+  const o=bear(),fur=new Map();
+  scene.add(o);
+  o.traverse(m=>{if(m.isMesh){
+    if(!fur.has(m.material))fur.set(m.material,m.material.clone());
+    m.material=fur.get(m.material);
+  }});
+  return (b,t)=>{
+    o.visible=!!b;if(!b)return;
+    const hit=b.hit?t-b.hit:-1;
+    o.position.set(b.p[0],0,b.p[1]);o.rotation.y=b.yaw;
+    o.scale.setScalar(1-smooth((hit-1.35)/.35));
+    const act=b.escape?'carry':b.rear>0?'attack':'run';
+    o.userData.pose(t,act,b.id,b.rear,hit,'v',b.travel);
+    if(!b.hit&&b.rear>0){
+      // Finish the reach before folding the forelegs back under the chest.
+      if(act==='attack'&&G.fish)b.grip=load(Math.min(4,G.fish-1));
+      if(b.grip)o.userData.grab(V(...b.grip),b.rear*.86*(b.escape?1-smooth((t-b.escape)/.15):1));
+    }
+    for(const m of fur.values()){
+      const red=hit>=0?1-smooth(hit/.36):0;m.color.setRGB(1,1-.81*red,1-.78*red);
+    }
+    burst(b.p[0],1.17,b.p[1],hit/.47);
+    if(b.caught&&t-b.escape>=.29)fish.put(o.userData.mouth.getWorldPosition(V()),b.yaw+H,.77,H);
+  };
+}
+export async function build(makeRaider){
   world.setup();
   const scene=world.scene;
   const add=o=>{scene.add(o);return o};
@@ -26,15 +52,6 @@ export async function build(){
   const coat=hero.getObjectByName('Hooded parka').material.clone();
   hero.traverse(o=>{if(o.isMesh)o.material=coat});
   const guards=Array.from({length:3},()=>add(guard()));
-  const bears=Array.from({length:6},()=>{
-    const o=add(bear());
-    const fur=new Map();
-    o.traverse(m=>{if(m.isMesh){
-      if(!fur.has(m.material))fur.set(m.material,m.material.clone());
-      m.material=fur.get(m.material);
-    }});
-    o.userData.fur=[...fur.values()];return o;
-  });
   const net=createNet(scene),snow=makeSnow(176);
   const school=new Flock(scene,tuna(timings.school),timings.school,false),fish=new Flock(scene,tuna(),100);
   const food=new Flock(scene,steak(),140),money=new Flock(scene,cash(),128);
@@ -70,6 +87,7 @@ export async function build(){
       sparks.put(V(x+r*Math.cos(a),y+u*(2+hash(j+1)*3-5*u),z+r*Math.sin(a)),a,1-u,u*6);
     }
   }
+  const raiders=Array.from({length:6},()=>makeRaider(scene,fish,burst));
   const stroke=school.parts[0][1].geometry.getAttribute('swimStroke');
   const demand=orders(scene,orderIcon(),orderIcon(true),[-2.13,-.48,1.23,3.02].map((z,i)=>[-7.14-i%2*.72,2.53,z]),1.01);
   const front=i=>G.queue.columns[2+i*2].people[0];
@@ -120,24 +138,7 @@ export async function build(){
       o.userData.weapon.visible=since>=.32;
       o.userData.weapon.scale.setScalar(smooth((since-.32)/.13));
     });
-    bears.forEach((o,i)=>{
-      const b=G.raid[i];o.visible=!!b;if(!b)return;
-      const hit=b.hit?t-b.hit:-1;
-      o.position.set(b.p[0],0,b.p[1]);o.rotation.y=b.yaw;
-      o.scale.setScalar(1-smooth((hit-1.35)/.35));
-      const act=b.escape?'carry':b.rear>0?'attack':'run';
-      o.userData.pose(t,act,b.id,b.rear,hit,'v',b.travel);
-      if(!b.hit&&b.rear>0){
-        // Finish the reach before folding the forelegs back under the chest.
-        if(act==='attack'&&G.fish)b.grip=load(Math.min(4,G.fish-1));
-        if(b.grip)o.userData.grab(V(...b.grip),b.rear*.86*(b.escape?1-smooth((t-b.escape)/.15):1));
-      }
-      for(const m of o.userData.fur){
-        const red=hit>=0?1-smooth(hit/.36):0;m.color.setRGB(1,1-.81*red,1-.78*red);
-      }
-      burst(b.p[0],1.17,b.p[1],hit/.47);
-      if(b.caught&&t-b.escape>=.29)fish.put(o.userData.mouth.getWorldPosition(V()),b.yaw+H,.77,H);
-    });
+    raiders.forEach((drawRaider,i)=>drawRaider(G.raid[i],t));
     if(frustum.intersectsBox(queueBounds)){
       for(let c=0;c<11;c++)for(let r=0;r<12;r++){
         const guest=G.queue.columns[r]?.slots[c];
@@ -176,7 +177,16 @@ export async function build(){
     for(const o of G.flights){
       const p=V(...o.p),u=Math.min(1,o.age/o.duration);
       if(o.kind==='bill')money.put(p,h.heading+H+o.spin*Math.sin(u*Math.PI),1.34,.47*Math.sin(u*Math.PI));
-      else if(o.kind==='spear')spears.put(p,o.yaw,1,0,-.3+.66*u);
+      else if(o.kind==='spear'){
+        if(trail.spearTarget){
+          // The tip meets the target at the end of the arc, even from a tower.
+          const [x,y,z]=o.to(),dx=x-o.start[0],dz=z-o.start[2];
+          const yaw=Math.atan2(dx,dz),pitch=Math.atan2(o.start[1]-y+4*o.height*(2*u-1),Math.hypot(dx,dz));
+          const tip=1.205*smooth(u),reach=tip*Math.cos(pitch);
+          p.x-=reach*Math.sin(yaw);p.y+=tip*Math.sin(pitch);p.z-=reach*Math.cos(yaw);
+          spears.put(p,yaw,1,0,pitch);
+        }else spears.put(p,o.yaw,1,0,-.3+.66*u);
+      }
       else if(o.kind==='steak')food.put(p,Math.PI+u,1.06,0,.34*Math.sin(u*3.14));
       else (o.kind==='stolen'?ghost:fish).put(p,h.heading-H+Math.sin(Math.PI*u),.96,H+.37*Math.sin(6*u));
       if(o.kind==='bill'||o.kind==='fish'){

@@ -6,6 +6,37 @@
 
 05 的主循环也供[试玩 10](../waterfall-fishing-sushi-10/README.md)和[试玩 11](../waterfall-fishing-sushi-11/README.md)使用。05 保留原来的切鱼装寿司流程。10 加入金鱼和柜台加热，11 使用独立烤炉和回转台。版本差异由各自的入口和配置启用。修改共用逻辑后按[已有游戏迭代流程](../../docs/video-to-minigame.md#基于已有游戏迭代)回归。
 
+[试玩 12](../waterfall-fishing-sushi-12/README.md)、[试玩 13](../waterfall-fishing-sushi-13/README.md)、[试玩 14](../waterfall-fishing-sushi-14/README.md) 分别加载 05、10、11 的入口，先由 [mirror.js](src/mirror.js) 打开场景左右镜像。世界坐标、烘焙取色和阴影相机保持原样。游戏相机、底图采样和摇杆横轴一起翻转，地块价格单独校正。更新 Three.js 时要复查场景渲染期间的正面判定。两项专用回归脚本加 `--mirror` 可测 13 和 14。
+
+[试玩 15](../waterfall-fishing-sushi-15/README.md) 和 [试玩 16](../waterfall-fishing-sushi-16/README.md) 直接复用 05 的玩法。两版保持竖屏，分别从院子东侧、南侧看向场景。开局取景点放在各自的 `src/config.js`，地块按烘焙相机的前向轴旋转。
+
+### 重烘 15 和 16 的场景
+
+将 `V17寿司版_工程包_1111.zip` 解压至 `build/source15/`。在仓库根目录打开两个 PowerShell 终端，分别设置相同的源工程目录和端口。第一个终端运行以下命令。
+
+```powershell
+$env:TW_ROOT = (Resolve-Path 'build/source15/V17寿司版_工程包_1111').Path
+$env:PORT = '8794'
+$env:BAKE_GAME = 'waterfall-fishing-sushi'
+node tools/serve.mjs
+```
+
+第二个终端用[两个相机的参数](tools/bake/steps/views.js)重烘静态场景。两组中间产物各有独立目录，保留 05 的 `bake/env`。仅压缩环境贴图，角色、道具、音效和界面沿用 05。
+
+```powershell
+$env:TW_ROOT = (Resolve-Path 'build/source15/V17寿司版_工程包_1111').Path
+$env:PORT = '8794'
+$base = 'waterfall-fishing-sushi'
+node "games/$base/tools/bake/run.mjs" "games/$base/tools/bake/steps/views.js"
+$env:TEX_ONLY = 'env'
+$env:ENVQ = '86'
+foreach ($n in 15,16) {
+  python -I "games/$base/tools/tex.py" "build/$base/bake/$n" "games/$base-$n/minigame/assets"
+}
+Remove-Item Env:TEX_ONLY, Env:ENVQ
+node tools/build.mjs waterfall-fishing-sushi-15 waterfall-fishing-sushi-16
+```
+
 ## 和写实版不一样的地方
 
 | 项 | 写实版 `waterfall-fishing` | 寿司版 `waterfall-fishing-sushi` |

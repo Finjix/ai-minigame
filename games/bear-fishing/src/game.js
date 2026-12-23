@@ -123,7 +123,8 @@ function hunt(t,dt){
     if(guard&&!b.shot){
       guard.next=t+trail.guardDelay;guard.fire=t;guard.throwYaw=Math.atan2(b.p[0]-guard.p[0],b.p[1]-guard.p[1]);b.shot=true;
       const s=point(guard.p,1.27+guard.height);
-      const dart=engine.fly('spear',s,()=>point(b.p,1.1),.195,.24,()=>{
+      const aim=()=>trail.spearTarget?.(b)??point(b.p,1.1);
+      const dart=engine.fly('spear',s,aim,.195,.24,()=>{
         b.hit=G.t;G.defended++;play('hit',{vol:.75});
       });
       dart.yaw=guard.throwYaw;play('arrow',{vol:.85});
@@ -140,7 +141,7 @@ function hunt(t,dt){
     const n=Math.min(3,G.fish);
     G.stolen+=n;G.hitAt=t;b.escape=t;b.caught=n;
     G.knockX=(h.p[0]-b.p[0])/r;G.knockZ=(h.p[1]-b.p[1])/r;
-    const mouth=()=>[b.p[0]+Math.sin(b.yaw)*1.26,1.28+b.rear,b.p[1]+Math.cos(b.yaw)*1.26];
+    const mouth=()=>trail.raidMouth?.(b,G.t)??[b.p[0]+Math.sin(b.yaw)*1.26,1.28+b.rear,b.p[1]+Math.cos(b.yaw)*1.26];
     for(let j=0;j<n;j++)engine.fly('stolen',load(--G.fish),mouth,.29,.99+j*.32);
     play('hit',{vol:.64});
     play('hurt',{vol:.92,rate:b.side<0?1:.91});

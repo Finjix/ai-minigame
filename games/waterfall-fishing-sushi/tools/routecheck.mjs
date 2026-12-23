@@ -59,11 +59,13 @@ function playRoute(goal) {
   return { before, complete: Number.isFinite(GM.G.endAt) && flow.jumped };
 }
 
+// 加 --mirror 时用相同的世界目标测试 13、14，bigPx 会给出镜像后的摇杆方向。
+const offset = process.argv.includes('--mirror') ? 3 : 0;
 for (const [name, n, goal] of [
   ['浅水扫网', 10, [-1.86, -4.23]], ['桥头捞金鱼', 10, [0.38, -5.65]],
   ['只去旧柜台', 11, [0.35, 5.12]], ['满炉', 11, [1.49, 2.72]], ['半炉后去旧柜台', 11, [1.49, 2.72, true]],
 ]) {
-  const { before: b, complete } = await withPreview('waterfall-fishing-sushi-' + n, 'raf=step',
+  const { before: b, complete } = await withPreview('waterfall-fishing-sushi-' + (n + offset), 'raf=step',
     page => page.evaluate(playRoute, goal), { setup: page => page.evaluateOnNewDocument(useClock) });
   console.log(name, b, '自动接管后通关', complete);
   assert.ok(!b.auto && complete);

@@ -15,11 +15,29 @@
 | `icefish-tanghulu` | BJ-试玩07瀑布捕鱼-糖葫芦版 | `wxf96d9d00c0d4b4ae` | 1.0.5 · 2026-12-02 |
 | `dongpo-pork` | BJ-试玩08砂锅东坡肉-有食堂版 | `wxb987f4231958d5ed` | 1.0.0 · 2026-12-14 |
 | `dongpo-pork-nohall` | BJ-试玩09砂锅东坡肉-无食堂版 | `wxe424ba440e408dee` | 1.0.0 · 2026-12-14 |
+| `waterfall-fishing-sushi-10` | BJ-试玩10瀑布捞鱼寿司版-金鱼多捞 | `wx60fc63b7df1e7843` | 1.0.0 · 2026-12-15 |
+| `waterfall-fishing-sushi-11` | BJ-试玩11瀑布捞鱼寿司版-回转寿司 | `wx6eb136b99c9b4734` | 1.0.0 · 2026-12-15 |
+| `waterfall-fishing-sushi-12` | BJ-试玩12瀑布捞鱼寿司版-镜像 | `wxdfdfabcd34ab679e` | 1.0.0 · 2026-12-15 |
+| `waterfall-fishing-sushi-13` | BJ-试玩13瀑布捞鱼寿司版-金鱼多捞镜像 | `wxb9606738aa97e9f0` | 1.0.0 · 2026-12-15 |
+| `waterfall-fishing-sushi-14` | BJ-试玩14瀑布捞鱼寿司版-回转寿司镜像 | `wxdbf27d97c29fe7dd` | 1.0.0 · 2026-12-15 |
+| `waterfall-fishing-sushi-15` | BJ-试玩15瀑布捞鱼寿司版-横向视角 | `wx25bb34bc647b98c2` | 1.0.0 · 2026-12-15 |
+| `waterfall-fishing-sushi-16` | BJ-试玩16瀑布捞鱼寿司版-纵向视角 | `wx3377e4da27fbda06` | 1.0.0 · 2026-12-15 |
 | `elevator-sushi` | BJ-试玩17电梯寿司 | `wxdc9d78bdeaca40ad` | 1.0.0 · 2026-12-18 |
 | `fishing-orders` | BJ-试玩18自动捞鱼订单对抗版 | `wxb9addc4824ea09a7` | 1.0.2 · 2026-12-18 |
 | `bear-fishing` | BJ-试玩19抢鱼之熊 | `wx4072cf8d477ed782` | 1.0.2 · 2026-12-23 |
 | `icefish-archers` | BJ-试玩20冰河渔场-连弩散射 | `wx12b276d6c469d640` | 1.0.3 · 2026-12-23 |
-| `bear-fishing-croc` | BJ-试玩21抢鱼之熊-鳄鱼突袭 | `wx38b72e56fbee2b04` | 1.0.0 · 2026-12-23 |
+| `bear-fishing-croc` | BJ-试玩21抢鱼之熊-鳄鱼突袭 | `wx38b72e56fbee2b04` | 1.0.1 · 2026-12-23 |
+
+### 2026-12-23 试玩 21 雪道和双塔鳄鱼
+
+[BJ-试玩21抢鱼之熊-鳄鱼突袭](../games/bear-fishing-croc/README.md) 正式版 1.0.1，线上版本 ID 2。上传包 1,253,921 字节。北京时间 18:08:07 上传，18:08:44 提审，18:08:45 上线。微信平台已确认正式版本和上线时间。
+
+- 开发版 `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfrOQClcLaN3fOCw0h2E`
+- 正式版 `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRhpX8GgZVjFk_qAXqvfQ`
+
+北京表只替换 K22 的预览附件。刷新后核对文件名为 `BJ-试玩21抢鱼之熊-鳄鱼突袭-1.0.1_自动试玩.mp4`。保留首次提审日期、备注、名称和表中已有的试玩方向。
+
+湖中保留大鳄鱼，雪道和双塔使用缩至 64% 的陆地鳄鱼。试玩 19、20、21 各通过 31 组玩法回归，21 另通过 30 组靠岸与扑咬测试、5 组延迟恢复测试。微信开发者工具通过无 DOM 启动和滑动接管检查。正常包 55.21 秒解锁传送带，60.3 秒结束，65.3 秒跳转。iOS、安卓真机与外放音效待测。
 
 ### 2026-12-23 试玩 21 鳄鱼突袭首次发布
 
@@ -90,6 +108,32 @@
 |---|---:|---|---|---|---|
 | 17 | 4,044,253 | 12:53:29 | 12:53:31 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfvD6DZVxuLMCOoW1D10` | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRhtYm5Ubutw-n2HosmNU` |
 | 18 | 4,141,231 | 12:53:33 | 12:53:35 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfqgm9EHzRJILDbCOHJk` | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRho4Lmdj8iC9k__2Fqlw` |
+
+### 2026-12-15 寿司版正式发布记录
+
+10–16 均首次发布 1.0.0，线上版本 ID 为 1。北京表日期及备注取微信服务商平台最早线上历史版本的提交审核时间，以下均为北京时间。
+
+| 试玩 | 提交审核 | 正式上线 | 线上试玩包 ID |
+|---|---|---|---|
+| 10 金鱼多捞 | 17:50:53 | 17:50:55 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRhoZX8O2vJCyikifkWDU` |
+| 11 回转寿司 | 17:51:07 | 17:51:10 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRhui4JFhfDmx-TejifA8` |
+| 12 镜像 | 17:51:12 | 17:51:14 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRhq0nJcH9_HlWGVR0z58` |
+| 13 金鱼多捞镜像 | 17:51:16 | 17:51:18 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRhqQMOvwT3t7g31VCH6I` |
+| 14 回转寿司镜像 | 17:51:20 | 17:51:22 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRhsz0Eh4OVRJ7k0I0VRU` |
+| 15 横向视角 | 17:51:24 | 17:51:26 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRhqjC_fVUF8w1GmgwXTQ` |
+| 16 纵向视角 | 17:51:28 | 17:51:30 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CRhvjqREyNx-ghjhURcZg` |
+
+### 2026-12-15 寿司版开发版上传记录
+
+| 试玩 | 上传时间 | 包体（字节） | 试玩包 ID |
+|---|---|---:|---|
+| 10 金鱼多捞 1.0.0 | 17:26:31 | 4,027,174 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfqCq47FIv7YEibccbf8` |
+| 11 回转寿司 1.0.0 | 17:27:11 | 4,028,007 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfs7xv4DYWi7FZrWGVBg` |
+| 12 镜像 1.0.0 | 17:27:49 | 3,998,064 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfov0YH5AxVwP6I9FsZM` |
+| 13 金鱼多捞镜像 1.0.0 | 17:28:29 | 4,027,445 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfoKklAvdi3NDWQzioh0` |
+| 14 回转寿司镜像 1.0.0 | 17:29:08 | 4,028,278 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfuqHb8_0ebaeP9U8s2Y` |
+| 15 横向视角 1.0.0 | 17:29:52 | 3,899,520 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSfo5ABUTGUwp-wFBAfv0` |
+| 16 纵向视角 1.0.0 | 17:30:31 | 3,843,276 | `playable@wxada4175c8b2a9864@CBgAA8J0ky4CSft6F8LAMgRltm8J1wII` |
 
 ### 2026-12-14 开发版上传记录
 

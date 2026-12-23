@@ -124,6 +124,8 @@ async function round(name,hz,at,angle) {
   const riding={feeder:0,dispatch:0};
   const automatic=at===Infinity;
   const lanes=G.queue.columns.filter(Boolean);
+  const stolenLoads=[];
+  let towerHits=0;
   let gap=false,advanced=false,refilled=false;
   if(automatic)steps(T,hz);
   let firstCatch=false;
@@ -219,6 +221,17 @@ async function round(name,hz,at,angle) {
       previousGate=G.gate;
       if(Math.abs(G.hero.p[1]-5.425)<.55&&Math.abs(G.hero.p[0])<1.5)assert.ok(G.gate>.99,'closed on player');
       assert.equal(G.landed+G.beltCount,G.cut+G.fish+G.raw+G.loading+G.stolen);
+      if(automatic&&G.croc){
+        assert.ok(G.raid.length<=6,'insufficient raider slots');
+        for(const b of G.raid){
+          if(b.caught&&b.escape===t)stolenLoads.push(b.caught);
+          if(b.tower&&b.hit===t)towerHits++;
+        }
+        for(const dart of G.flights.filter(o=>o.kind==='spear')){
+          const [x,y,z]=dart.to();
+          assert.ok(Number.isFinite(x+z)&&y>.35&&y<.9,'javelin must aim at the low back');
+        }
+      }
       if(G.unlocked.belt){
         const travel=(t-G.unlocked.belt)*T.beltSpeed;
         if(travel>0)assert.ok(Math.abs(G.beltTravel-travel)<1e-6);
@@ -265,6 +278,9 @@ async function round(name,hz,at,angle) {
       if(automatic){
         assert.ok(retry&&c.bites===1&&c.dodges===3&&G.trip===4,label);
         assert.ok(G.landed===32&&G.unlocked.belt<60,label);
+        assert.deepEqual(stolenLoads,[3,3,3],label);
+        assert.equal(towerHits,5,label);
+        assert.equal(G.defended,11,label);
       }
     }else assert.equal(G.croc,undefined);
     assert.equal(G.guards,3);
@@ -335,6 +351,12 @@ if(process.argv.includes('--view')){
     log(game,'customers during first sale',counts.join(' '));
   }
   for(const game of ['bear-fishing',variant])await withPreview(game,'',async page=>{
+    const models=await page.evaluate(()=>{
+      const {scene}=window.__dbg.world;
+      const count=name=>scene.children.filter(o=>o.name===name).length;
+      return [count('Polar bear'),count('Trail crocodile'),count('Crocodile')];
+    });
+    assert.deepEqual(models,game===variant?[0,6,1]:[6,0,0],game+' trail and lake models');
     const {fish,visible,variation}=await page.evaluate(()=>{
       const {world:{scene},T}=window.__dbg;
       const belt=scene.children.find(o=>o.userData.belt).userData.belt;
