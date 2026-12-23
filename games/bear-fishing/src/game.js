@@ -1,11 +1,11 @@
-import {T,steps,lake,counter,area,blocks} from './config.js';
+import {T,steps,lake,counter,area,blocks,trail} from './config.js';
 import {market,point,relative,face} from '../../../shared/playable/market.js';
 import {marketQueue} from '../../../shared/playable/market-queue.js';
-import {dist,clamp,smooth} from '../../../shared/playable/util.js';
+import {dist,clamp,smooth,lerp} from '../../../shared/playable/util.js';
 import {play} from '../../../shared/playable/audio.js';
 import {report} from '../../../shared/playable/platform.js';
 
-export const engine=market(T,steps,[.12,15.03],(h,i)=>relative(h,-.55,.71+i*.146+.051*h.motion.lift,.02*h.motion.sway));
+export const engine=market(T,steps,trail.spawn,(h,i)=>relative(h,-.55,.71+i*.146+.051*h.motion.lift,.02*h.motion.sway));
 export const {G,hero:h,input,busy}=engine;
 export const state=()=>G;
 export const customerX=row=>-6.49-row*.788;
@@ -14,6 +14,7 @@ G.queue=marketQueue(2,8,()=>11,(col,row)=>[customerX(row)+.35,1.69,customerZ(col
 Object.assign(G,{gate:0,gateUntil:-1,guards:0,hiredAt:-100,trip:0,castAt:-100,fish:0,landed:0,stolen:0,cut:0,
   raw:0,food:0,loading:0,selling:0,cutTime:0,cutAt:-10,sendTime:0,passAt:-10,lastSale:-100,
   raid:[],guardsList:[],hitAt:-100,defended:0});
+const croc=trail.createCroc?.(engine,load);
 const bill=()=>h.cash.n+h.cash.pending;
 const near=(q,r)=>dist(q,h.p)<r;
 export const onNet=()=>G.t-G.castAt<T.cast;
@@ -38,15 +39,16 @@ function target(){
   if(!k)return null;
   if(G.fish||G.loading||G.raw||G.food||G.selling||G.slice)return {kind:'sell',p:counter};
   if(bill()>=G.due||G.paying&&bill()>0)return {kind:'tile',p:k.p};
-  return {kind:'fish',p:lake};
+  return croc?croc.fishGoal():{kind:'fish',p:lake};
 }
 function cast(t){
-  if(!G.started||G.castAt+T.cast>t||G.unlocked.belt||!near(lake,1.24))return;
+  if(!G.started||G.castAt+T.cast>t||G.unlocked.belt||!near(lake,G.auto?trail.castRadius:1.24))return;
+  if(croc&&!croc.canCast(t))return;
   if(G.fish||G.loading||G.raw||G.food||G.selling||G.slice)return;
   if(!G.auto&&h.run>.01)return;
   if(G.auto&&G.target?.kind!=='fish')return;
-  G.castAt=t;G.trip++;G.launched=false;G.raiders=0;
-  G.castPoint=[clamp(h.p[0]+.47,-1.8,1.8),.05,20.32];
+  G.castAt=t;G.trip++;G.launched=false;G.raiders=0;G.nextRaid=t;
+  G.castPoint=croc?[h.p[0]+1.23,.05,20.74-trail.cut]:[clamp(h.p[0]+.47,-1.8,1.8),.05,20.32-trail.cut];
   G.paying=false;engine.act();play('whoosh');report(2021);
 }
 function net(t){
@@ -79,22 +81,29 @@ function spawn(side,z,t,tower=false){
 }
 function hunt(t,dt){
   const z=h.p[1];
-  if(G.fish&&!G.loading&&z>5.6){
-    const triggers=G.guards===0?[15.75,11.36]:G.guards===1?[15.75,13.9,10.6]:[15.75,14.74,13.1,10.4];
-    if(z<triggers[G.raiders])spawn(G.raiders%2?1:-1,z-2.22,t);
+  if(G.fish&&!G.loading&&z>5.6&&(!croc||croc.clearOfBite(t))){
+    const triggers=trail.raids[Math.min(G.guards,2)];
+    if(z<triggers[G.raiders]&&t>=G.nextRaid){
+      spawn(G.raiders%2?-trail.raidSide:trail.raidSide,trail.spawnZ(z),t);
+      G.nextRaid=t+trail.raidGap;
+    }
   }
   const towerTime=t-(G.unlocked.towers??Infinity);
   if(towerTime>0&&G.towerWave<5&&towerTime>1.11+.54*G.towerWave){
-    spawn(G.towerWave%2?1:-1,9.2+G.towerWave%3,t,true);G.towerWave++;
+    spawn(G.towerWave%2?1:-1,trail.towerWave+G.towerWave%3,t,true);G.towerWave++;
   }
   for(const [i,o] of G.guardsList.entries()){
     const tower=G.unlocked.towers&&i<2;
     // Narrow the two flanks before the gate. The third guard has his own lane behind them.
-    const followZ=clamp(z+(i===2?-2.15:.88),i===2?-3.16:-2,16.32);
+    const followZ=clamp(z+(i===2?-2.15:.88),i===2?-3.16:-2,16.32-trail.cut);
     const gate=smooth((2.13-Math.abs(followZ-5.11))/1.16);
     const center=clamp(h.p[0],-1.05,1.05)*(1-gate)+.12*gate;
     const side=i===0?-1:i===1?1:0;
     const q=tower?[i?2.84:-2.68,6.37]:[center+side*(1.48-.63*gate),followZ];
+    if(!tower&&trail.lookouts){
+      const k=smooth((z-7.55)/1.38);
+      for(let j=0;j<2;j++)q[j]=lerp(q[j],trail.lookouts[i][j],k);
+    }
     const moved=stepTo(o,q,tower?6.4:4.57,dt);
     o.run+=(Math.min(1,moved/(dt*T.speed))-o.run)*(1-Math.exp(-dt*21));
     o.height=tower?Math.max(0,1-dist(o.p,q)/1.4)*1.16:0;
@@ -112,7 +121,7 @@ function hunt(t,dt){
     const q=b.tower?[0,b.p[1]]:h.p;
     const guard=G.guardsList.find(o=>o.next<=t&&dist(o.p,b.p)<(b.tower?7:5.7));
     if(guard&&!b.shot){
-      guard.next=t+1.19;guard.fire=t;guard.throwYaw=Math.atan2(b.p[0]-guard.p[0],b.p[1]-guard.p[1]);b.shot=true;
+      guard.next=t+trail.guardDelay;guard.fire=t;guard.throwYaw=Math.atan2(b.p[0]-guard.p[0],b.p[1]-guard.p[1]);b.shot=true;
       const s=point(guard.p,1.27+guard.height);
       const dart=engine.fly('spear',s,()=>point(b.p,1.1),.195,.24,()=>{
         b.hit=G.t;G.defended++;play('hit',{vol:.75});
@@ -199,6 +208,7 @@ export function update(t,dt,auto){
     net(t);
   }
   if(near(counter,1.48)&&!h.run)h.heading=face(h.heading,-1.66,dt,14);
+  croc?.update(t,dt);
   hunt(t,dt);updateGate(t,dt);kitchen(t,dt);
   const tile=steps[G.step];
   const atTile=tile&&near(tile.p,1.03);
@@ -216,9 +226,10 @@ export function update(t,dt,auto){
 }
 export function heroFocus(){
   const [x,z]=h.p;
-  if(G.unlocked.belt)return [-.38,.35,7.51,13.96];
+  if(G.unlocked.belt)return [-.38,.35,7.51-.5*trail.cut,13.96-.5*trail.cut];
   if(G.unlocked.towers&&G.t-G.unlocked.towers<1.44)return [1,0,5.64,10.6];
+  if(croc)return croc.camera();
   const leave=G.fish||G.loading?smooth((G.t-G.castAt-1.83)/.74):0;
-  const shore=smooth((z-10.55)/4.45)*(1-.48*leave);
-  return [x+(.17-x)*.72*shore,.56,z+(19.95-z)*shore,z>6?9.44:9.17];
+  const shore=smooth((z-10.55+trail.cut)/4.45)*(1-.48*leave);
+  return [x+(trail.focusX-x)*.72*shore,.56,z+(trail.focus-z)*shore,z>6?9.44:9.17];
 }

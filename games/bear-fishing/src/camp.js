@@ -1,5 +1,5 @@
 import {createCanvas} from '../../../shared/playable/platform.js';
-import {T,steps} from './config.js';
+import {T,steps,trail} from './config.js';
 import {rr} from '../../../shared/playable/ui.js';
 import * as THREE from 'three';
 
@@ -10,15 +10,16 @@ const rgb = v => new THREE.Color(v);
 const clip = t => Math.max(0, Math.min(1, t));
 const ease = (t, a, b) => { const u = clip((t - a) / (b - a)); return u*u*(3-2*u); };
 const windowed = (t, a, b, fade = .24) => ease(t,a,a+fade)*(1-ease(t,b-fade,b));
-const lakeZ = 26.15, lakeR = 9.1, lakeX=.15, lakeP=2.68;
+const lakeZ = 26.15-trail.cut, lakeR = 9.1, lakeX=.15, lakeP=2.68;
+const straight = 12.3-trail.cut;
 const stepT = t => T.beltLength * clip((t - 50.98) / T.beltBuild);
 
 function trackPoint(d) {
-    const bend = Math.min(H, Math.max(0, (d - 12.3) / 3.15));
+    const bend = Math.min(H, Math.max(0, (d - straight) / 3.15));
     return {
-        x: 3.15 * (Math.cos(bend) - 1) - Math.max(0, d - 12.3 - 3.15*H),
+        x: 3.15 * (Math.cos(bend) - 1) - Math.max(0, d - straight - 3.15*H),
         y: .36 - .75 * (1-ease(d, -.4, 1.9)),
-        z: 17.5 + .45*(1-ease(d,0,4)) - Math.min(12.3, d) - 3.15*Math.sin(bend),
+        z: 17.5-trail.cut + .45*(1-ease(d,0,4)) - Math.min(straight, d) - 3.15*Math.sin(bend),
         yaw: H + bend
     };
 }
@@ -136,14 +137,14 @@ function snowField(root,time) {
             float fine=noiseXZ(floor(p*49.));
             float grit=(grain-.5)*.032+(fine-.5)*.013;
             float camp=boxDist(p,vec2(4.98));
-            float road=boxDist(p-vec2(.08,8.),vec2(1.53,7.51));
+            float road=boxDist(p-vec2(.08,${(8-trail.cut/2).toFixed(3)}),vec2(1.53,${(7.51-trail.cut/2).toFixed(3)}));
             float side=boxDist(p-vec2(12.,.8),vec2(9.,1.54));
             float secondary=boxDist(p-vec2(17.8,.8),vec2(5.));
             float earth=max(1.-smoothstep(-.27,.24,min(secondary,camp)),
                             1.-smoothstep(-.31,.38,side));
-            earth=max(earth,(1.-smoothstep(-.31,.38,road))*(1.-smoothstep(14.05,16.54,p.y)));
+            earth=max(earth,(1.-smoothstep(-.31,.38,road))*(1.-smoothstep(${(14.05-trail.cut).toFixed(3)},${(16.54-trail.cut).toFixed(3)},p.y)));
             vec3 snow = vec3(.686,.728,.758) + grit;
-            vec2 l=pow(abs(p-vec2(.15,26.15)),vec2(2.68));
+            vec2 l=pow(abs(p-vec2(.15,${lakeZ.toFixed(3)})),vec2(2.68));
             float h = pow(l.x+l.y,1./2.68)-9.1;
             snow += .133*exp(-h*h*160.) + max(grain-.955,0.)*3.*exp(-abs(h)*.61);
             float rim = exp(-2.*abs(camp));
@@ -152,7 +153,7 @@ function snowField(root,time) {
                            - vec3(.155,.102,.059)*rim;
             vec3 base = mix(snow,pathColor,earth);
             // Cold fill from the crown mass, extending slightly beyond the trunks.
-            float trees=boxDist(vec2(abs(p.x-.56)-17.89,p.y-11.47),vec2(13.,5.14));
+            float trees=boxDist(vec2(abs(p.x-.56)-17.89,p.y-${(11.47-trail.cut/2).toFixed(3)}),vec2(13.,${(5.14-trail.cut/2).toFixed(3)}));
             base *= mix(vec3(.76,.81,.96),vec3(1.),smoothstep(-.15,.95,trees));
             vec2 lightOffset=vec2(-.29,.055);
             float fenceGap=max(.0,1.-smoothstep(.3,.58,abs(camp)));
@@ -251,6 +252,8 @@ function forest(root){
             x+=.006;
             let z=16.564+1.105*(row-9);
             const m=1+(random()-.5)*.021,rot=random()*6;
+            if(z-trail.cut<6.6)continue;
+            z-=trail.cut;
             a.instance(bark,0xffffff,x,0,z,1,1,1,0,rot);
             a.instance(crown,0xeaf1f6,x,0,z,m,m,m,0,rot);
         }

@@ -5,6 +5,12 @@ export const T={
   beltLength:18.55,beltBuild,beltSpeed:10.4,beltPitch:1.12,school:268
 };
 export const lake=[.12,16.22],counter=[-2.82,2.27];
+// Variants configure the trail before the game and conveyor are constructed.
+export const trail={
+  cut:0,spawn:[.12,15.03],focus:19.95,focusX:.17,castRadius:1.24,
+  raids:[[15.75,11.36],[15.75,13.9,10.6],[15.75,14.74,13.1,10.4]],
+  towerWave:9.2,guardDelay:1.19,raidGap:0,raidSide:-1,spawnZ:z=>z-2.22
+};
 export const steps=[
   {kind:'guard1',p:[.19,-1.98],price:10},
   {kind:'guard2',p:[.19,-1.98],price:20},

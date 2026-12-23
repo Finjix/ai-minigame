@@ -102,6 +102,7 @@ function link(parent,name,build,mat=fabric,x=0,y=0,z=0){
   node.name=name;node.position.set(x,y,z);if(parent)parent.add(node);return node;
 }
 function anchor(parent,name,x=0,y=0,z=0){return link(parent,name,null,null,x,y,z)}
+export {link,anchor,rot,wet};
 function trim(b,x,y,z,rx,rz,r,n=13,col=fur){
   b.lathe([[-.94*r,rx-.12*r,rz-.12*r,0,col],[-.71*r,rx+.75*r,rz+.75*r],
     [0,rx+.91*r,rz+.91*r],[.71*r,rx+.75*r,rz+.75*r],[.94*r,rx-.12*r,rz-.12*r]],n,rot(),V(x,y,z));

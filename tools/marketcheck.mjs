@@ -1,10 +1,14 @@
-// Run both markets without the renderer. Each import creates a fresh game.
+// Run the winter markets without the renderer. Each import creates a fresh game.
 import assert from 'node:assert/strict';
 globalThis.location = {search:'',pathname:'/'};
 globalThis.window = {};
 const rates = [24,25,30,40,60];
+// Load the variant last, after all tests using the original layout.
+const variant='bear-fishing-croc';
+const games=['bear-fishing','icefish-archers',variant];
+const source=name=>name===variant?'bear-fishing':name;
 let run = 0;
-const fresh = name => import('../games/'+name+'/src/game.js?test='+(++run));
+const fresh = name => import('../games/'+source(name)+'/src/game.js?test='+(++run));
 
 // During stance the sole must stay on the ground as the hips move past it.
 // Test both sides, including the wrap at the end of a cycle.
@@ -45,16 +49,85 @@ async function volley(hz) {
   assert.equal(G.raw+G.rawFlight,G.kills);
 }
 
+// Use real joystick velocities. The same entry point can be fatal, safe,
+// or costly depending on the predator's position and the time of departure.
+async function biteCheck(hz){
+  const {T}=await import('../games/bear-fishing/src/config.js');
+  const dt=1/hz;
+  const cases=[
+    ['run',1.5,true,0],['cast',1.5,true,0],['dodge',1.5,false,0],
+    ['late',2.65,true,8],['stay',3.28,true,8],['leave',3.28,false,10]
+  ];
+  let near;
+  for(const [mode,go,hit,fish] of cases){
+    const {G,update,input,recoil}=await fresh(variant);
+    const {hero:h,croc:c}=G;
+    let aim,seen=false,airborne=false,impact=false;
+    for(let i=0;i<10*hz;i++){
+      const t=i*dt;
+      input.vz=0;
+      if(t>=go&&!c.backAt){
+        if(mode==='run')input.vz=1;
+        else if((mode==='dodge'&&c.attacks)||(mode==='leave'&&G.trip&&t-G.castAt>=T.cast))input.vz=-1;
+        else if(!G.trip)input.vz=Math.max(0,Math.min(1,(11.06-h.p[1])/(T.speed*dt)));
+      }
+      const loading=G.loading;
+      update(t,dt,false);
+      if(t<go){
+        assert.equal(c.mode,'patrol');
+        if(c.prey){
+          assert.ok(c.school.includes(c.prey)&&c.prey.caught);
+          seen=true;
+        }
+      }
+      if(!c.attacks)continue;
+      if(!aim){
+        aim=c.aim.slice();
+        assert.equal(G.trip,0,'approach must trigger the attack before casting');
+        if(mode==='run')near=c.snap-c.at;
+        if(mode==='leave')assert.ok(c.snap-c.at>near+1.6&&c.start.z>20.65);
+      }
+      assert.deepEqual(c.aim,aim);
+      assert.equal(G.landed,G.loading+G.fish+G.stolen);
+      if(c.backAt===t)airborne=loading>0;
+      if(t-c.hit>.065&&t-c.hit<.14)impact||=recoil(t).lean>.9;
+      if(t-c.backAt>.4)break;
+    }
+    const label=mode+' at '+hz;
+    assert.ok(seen&&c.eaten&&c.attacks===1,label);
+    assert.equal(c.bites,+hit,label);assert.equal(c.dodges,+!hit,label);
+    assert.equal(impact,hit,label);
+    assert.equal(c.interrupted,+(mode==='cast'),label);
+    if(mode==='run')assert.equal(G.trip,0,label);
+    if(mode==='late')assert.ok(airborne,label);
+    assert.equal(c.lost,fish===8?2:0,label);
+    assert.equal(G.fish,fish,label);
+    if(hit)assert.ok(h.p[1]<10,label);
+  }
+  // Stop through the first safe window and let auto resume as the
+  // crocodile turns back. It should wait for the next outward pass.
+  const {G,update}=await fresh(variant);
+  for(let i=0;i<18*hz;i++){
+    const t=i*dt;
+    update(t,dt,t>=T.start&&(t<5.5||t>=8.23));
+    if(t>=8.23&&t<9)assert.equal(G.target?.kind,'watch');
+  }
+  assert.equal(G.croc.bites,1);
+  assert.equal(G.croc.dodges,1);
+  assert.equal(G.landed,10);
+}
+
 async function round(name,hz,at,angle) {
-  const {G,update,input,recoil,load} = await fresh(name);
+  const {G,update,input,recoil,load,heroFocus} = await fresh(name);
   const ice=name==='icefish-archers';
-  const {T,belts,inlet,outlet}=await import('../games/'+name+'/src/config.js');
+  const {T,belts,inlet,outlet}=await import('../games/'+source(name)+'/src/config.js');
   const riding={feeder:0,dispatch:0};
   const automatic=at===Infinity;
   const lanes=G.queue.columns.filter(Boolean);
   let gap=false,advanced=false,refilled=false;
   if(automatic)steps(T,hz);
   let firstCatch=false;
+  let watched=0,retry=false;
   let previousGate=0;
   const manual=at===null;
   let minFish=Infinity, maxBolts=0, recovered=0, hits=0;
@@ -157,6 +230,16 @@ async function round(name,hz,at,angle) {
         hits++;
       }
       if(at===Infinity&&!G.unlocked.towers){
+        const c=G.croc;
+        if(c&&G.hero.p[1]>7)assert.ok(heroFocus()[3]<=9.44,'lake camera pulled back');
+        if(c&&c.bites===1&&!G.landed&&G.target?.kind==='watch'&&!G.hero.run)watched+=1/hz;
+        if(c?.attacks===2&&!retry){
+          assert.ok(c.bites===1&&c.interrupted===1&&watched>1.5&&c.start.z>20.65);
+          assert.ok(c.eaten>=2&&G.landed===0,'must watch predator hunt before retrying');
+          retry=true;
+        }
+        if(c?.mode==='rush')for(const guard of G.guardsList)
+          assert.ok(Math.hypot(guard.p[0]-G.croc.aim[0],guard.p[1]-G.croc.aim[1])>1.7,'guard in bite zone');
         for(const [j,a] of G.guardsList.entries())for(const b of G.guardsList.slice(j+1))
           assert.ok(Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1])>1.35,'overlapping guards');
       }
@@ -174,6 +257,16 @@ async function round(name,hz,at,angle) {
     assert.ok(minFish>=6&&maxBolts<=200,label+' river '+minFish+' arrows '+maxBolts);
     assert.equal(G.spent,180);
   }else{
+    if(name===variant){
+      const c=G.croc;
+      assert.equal(c.bites+c.dodges,c.attacks);
+      assert.ok(c.lost<=2*c.bites);
+      if(manual)assert.equal(c.bites,0,'the indicated route must clear the jaws');
+      if(automatic){
+        assert.ok(retry&&c.bites===1&&c.dodges===3&&G.trip===4,label);
+        assert.ok(G.landed===32&&G.unlocked.belt<60,label);
+      }
+    }else assert.equal(G.croc,undefined);
     assert.equal(G.guards,3);
     assert.ok(Math.abs(G.endAt-G.unlocked.belt-T.beltBuild-4)<1e-6);
     assert.ok(hits>0&&G.defended>0&&G.stolen>0&&G.beltCount>0);
@@ -185,7 +278,16 @@ const log=console.log;
 try {
   console.log=()=>{};
   for(const hz of rates) await volley(hz);
-  for(const name of ['bear-fishing','icefish-archers']){
+  for(const name of games){
+    if(name===variant){
+      const {lake,T,area,trail}=await import('../games/bear-fishing/src/config.js');
+      const start=[lake[1],area[3],T.beltLength];
+      await import('../games/bear-fishing-croc/src/config.js');
+      assert.ok(trail.cut>0);
+      assert.deepEqual([lake[1],area[3],T.beltLength],start.map(n=>n-trail.cut));
+      for(const hz of rates)await biteCheck(hz);
+      log(name,'30 approach, interruption, escape and late bite cases, 5 delayed resumes passed');
+    }
     const samples=[];
     for(const hz of rates){
       samples.push(await round(name,hz,Infinity,0));
@@ -206,7 +308,7 @@ if(process.argv.includes('--view')){
   const {withPreview}=await import('./preview.mjs');
   // Frame the whole line for the first sale. Check the rendered
   // instances too: a valid logical row can still be lost to a broken pose.
-  for(const game of ['bear-fishing','icefish-archers']){
+  for(const game of games){
     const result=await withPreview(game,'',page=>page.evaluate(async ice=>{
       const d=window.__dbg,g=d.GM.G;
       d.paused=true;
@@ -216,7 +318,7 @@ if(process.argv.includes('--view')){
       const frame=()=>new Promise(resolve=>{window.__cap=resolve});
       const counts=[];
       let t=g.t;
-      while(!g.income&&t<14)d.GM.update(t+=1/30,1/30,true);
+      while(!g.income&&t<(g.croc?24:14))d.GM.update(t+=1/30,1/30,true);
       for(let i=0;i<=60;i++){
         if(i%3===0){
           await frame();
@@ -232,7 +334,7 @@ if(process.argv.includes('--view')){
     assert.ok(paid>0&&counts[0]>40&&Math.min(...counts)<counts[0]&&counts.at(-1)===counts[0],game+' queue '+counts);
     log(game,'customers during first sale',counts.join(' '));
   }
-  await withPreview('bear-fishing','',async page=>{
+  for(const game of ['bear-fishing',variant])await withPreview(game,'',async page=>{
     const {fish,visible,variation}=await page.evaluate(()=>{
       const {world:{scene},T}=window.__dbg;
       const belt=scene.children.find(o=>o.userData.belt).userData.belt;
@@ -276,7 +378,7 @@ if(process.argv.includes('--view')){
     });
     assert.deepEqual(crowdCounts,[132,132,132],'queue vanished before leaving view');
     assert.ok(variation.every(v=>v<.01),'uneven speed on ramp or bend');
-    log('bear-fishing',visible,'fish in view, max belt speed variation',Math.max(...variation));
+    log(game,visible,'fish in view, max belt speed variation',Math.max(...variation));
   });
   await withPreview('icefish-archers','',async page=>{
     await page.evaluate(()=>{

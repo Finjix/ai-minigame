@@ -196,7 +196,7 @@ function plumes(parent,clock){
   crown.name='Breaking water';crown.frustumCulled=false;crown.renderOrder=4;
   parent.add(crown);
 }
-function spray(parent){
+export function spray(parent){
   const material=new THREE.MeshPhongMaterial({color:0xe2f9ff,emissive:0x79b4dc,shininess:60,
       transparent:true,depthWrite:false,opacity:.68});
   const count=174,mesh=new THREE.InstancedMesh(new THREE.SphereGeometry(1,6,4),material,count);
@@ -237,7 +237,7 @@ export function createNet(scene){
   const clock={value:0},animate=lattice(net),droplets=spray(water);
   ripples(water,clock);plumes(water,clock);
   const hand=V(),origin=V(),home=V(),left=V(),fly=V(),to=V();
-  return function setTime(t,hero,center){
+  return function setTime(t,hero,center,retract=0){
     const at=takes.find(start=>t>=start-.25&&t<start+2.681);
     rig.visible=at!==undefined;if(!rig.visible)return;
     const u=t-at;clock.value=u;
@@ -271,7 +271,10 @@ export function createNet(scene){
     const tilt=mix(-.96,-.094,ease(.281,.493,u))*(1-strike)+lift*.934;
     const radius=(.543+1.43*ease(.206,.47,u)-.77*draw+.67*unfold)*(.243+.757*appear);
     const sag=.165+.07*sin(PI*launch)-.412*ease(.492,.696,u)-.15*draw+.598*unfold;
-    animate(u,hand,home,yaw,tilt,radius,sag,wrap,appear);
-    if(u>.47 && u<1.5)return home;
+    // A startled cast folds back into the hand without lifting a catch.
+    const size=1-retract;
+    if(retract)home.lerp(hand,retract);
+    animate(u,hand,home,yaw,tilt,radius*size,sag*size,wrap*size,appear*size);
+    if(!retract && u>.47 && u<1.5)return home;
   };
 }

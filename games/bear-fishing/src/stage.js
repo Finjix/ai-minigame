@@ -10,7 +10,7 @@ import {stage as camp} from './camp.js';
 import {createSchool} from './school.js';
 import {createNet} from './net.js';
 import {G,engine,onNet,rawPos,steakPos,recoil,load,customerX,customerZ} from './game.js';
-import {steps,T as timings} from './config.js';
+import {steps,T as timings,trail} from './config.js';
 
 const V=(...xyz)=>new T.Vector3(...xyz),H=Math.PI/2;
 let view,paint;
@@ -74,7 +74,8 @@ export async function build(){
   const demand=orders(scene,orderIcon(),orderIcon(true),[-2.13,-.48,1.23,3.02].map((z,i)=>[-7.14-i%2*.72,2.53,z]),1.01);
   const front=i=>G.queue.columns[2+i*2].people[0];
   view=guide(G,steps,1,()=>0);
-  const swim=createSchool(timings.school);
+  const swim=G.croc?()=>G.croc.school:createSchool(timings.school,trail.cut);
+  const crocodile=trail.drawCroc?.(scene,G.croc);
   const frustum=new T.Frustum(),vp=new T.Matrix4();
   const waterBounds=new T.Sphere(V(),.99);
   // Include waving arms, jumps and a full row of padding on every side.
@@ -82,7 +83,8 @@ export async function build(){
   crowd.root.name='Market queue';
   function water(t){
     for(const o of swim(t)){
-      const p=waterBounds.center.set(o.x,-o.depth+.068*Math.sin(.73*t+o.bias),o.z);
+      if(o.caught)continue;
+      const p=waterBounds.center.set(o.x,-o.depth+.068*Math.sin(.73*t+o.bias),o.z-trail.cut);
       if(!frustum.intersectsSphere(waterBounds))continue;
       stroke.setXYZ(school.parts[0][1].count,o.phase,.088,.025);
       school.put(p,o.yaw,o.size,.065*Math.sin(o.phase*.44),0,[t,'run',o.phase]);
@@ -158,10 +160,13 @@ export async function build(){
     snow.update(t,[focus[0],focus[2]],world.canvas.width/810);
     vp.multiplyMatrices(world.camera.projectionMatrix,world.camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(vp);
-    people(t);water(t);
+    people(t);water(t);crocodile?.(t,fish);
     const h=G.hero;
     burst(-4.42,1.15,1.04,(t-G.cutAt)/.19);
-    const cork=net(onNet()?t-G.castAt+.43:-1,hero,V(...(G.castPoint||[0,0,0])));
+    const miss=G.croc?.fumble,retract=miss&&t-miss.at<.26;
+    const start=retract?miss.start:G.castAt;
+    const cork=net(onNet()||retract?t-start+.43:-1,hero,V(...(G.castPoint||[0,0,0])),
+      retract?smooth((t-miss.at)/.26):0);
     if(cork)for(let i=0;i<8;i++)fish.put(cork.clone().add(V(.71*Math.cos(i*2.4),-.42,.71*Math.sin(i*2.4))),i*2,.61,H);
     for(let j=0;j<G.fish;j++)fish.put(V(...load(j)),h.heading-H,.954,H+.16+.043*Math.sin(j+t*6));
     for(let j=0;j<G.raw;j++)fish.put(V(...rawPos(j)),Math.PI,1,-H);
@@ -184,5 +189,5 @@ export async function build(){
     }
     group.forEach(o=>o.flush());
   };
-  paint(0,[0,0,15]);
+  paint(0,[0,0,15-trail.cut]);
 }

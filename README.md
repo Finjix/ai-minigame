@@ -33,6 +33,7 @@ npm run serve
 | `fishing-orders` | [BJ-试玩18自动捞鱼订单对抗版](games/fishing-orders/README.md) | 水轮捞鱼、加工送单，击退偷鱼者，建围墙、双传送带和箭塔，打通货车码头 |
 | `bear-fishing` | [BJ-试玩19抢鱼之熊](games/bear-fishing/README.md) | 冰湖撒网、运鱼过熊群，卖鱼排雇护卫、建双哨塔和自动运鱼带 |
 | `icefish-archers` | [BJ-试玩20冰河渔场-连弩散射](games/icefish-archers/README.md) | 普通版渔场，四排鱼群、五箭连射，招六名弓手，接通两条传送带，扩建汤锅区 |
+| `bear-fishing-croc` | [BJ-试玩21抢鱼之熊-鳄鱼突袭](games/bear-fishing-croc/README.md) | 看鳄鱼巡湖捕食，等它游远再靠岸撒网，抢在扑咬前带鱼回营 |
 | `underwater-log-q` | [水下巨木 · Q 版](games/underwater-log-q/README.md) | V21 卡通换皮、按原版清单匹配网格 |
 | `icefish-tanghulu` | [瀑布捕鱼 · 糖葫芦版](games/icefish-tanghulu/README.md) · 砸冰取串、熬糖、卖货、建坝 | 独立玩法、时间线导出、冰面折射 |
 | `dongpo-pork` | [砂锅东坡肉 · 有食堂版](games/dongpo-pork/README.md) · 投柴生火、打包卖货、顾客进食堂 | D14 写实底图、解锁补丁、风雪、多种居民 |
@@ -57,7 +58,7 @@ npm run serve
 | 启动预览或烘焙服务 | `node tools/serve.mjs`，仅监听本机 `127.0.0.1`，默认端口 8770。烘焙用的 `BAKE_GAME`、`TW_ROOT` 见[第 4 步](docs/video-to-minigame.md#第-4-步-画面与资源) |
 | 流程回归 | `node tools/flowcheck.mjs <游戏名>`，可选 `--hold`、`--hold=20`、`--tap=<秒>`、`--shots=<目录>` |
 | 摇杆与直接收款回归 | `node tools/controlcheck.mjs <游戏名>`，适用于接入共享摇杆和钱包的游戏，需启动预览服务 |
-| 19、20 玩法回归 | `node tools/marketcheck.mjs`，离线测试步伐、接货、自动转身、射速、存货、收支、护鱼和中途接管 |
+| 19、20、21 玩法回归 | `node tools/marketcheck.mjs`，离线测试步伐、接货、自动转身、射速、存货、收支、护鱼、鳄鱼捕食、靠岸时机、受击和中途接管 |
 | 定格截图或读取状态 | `node tools/shot.mjs <游戏名> "<网址参数>" "<条件>" <输出.jpg> [张数] [间隔毫秒]`，输出写 `--eval` 时计算表达式 |
 | 查看模型体积 | `node tools/glbsize.mjs <模型.glb> [其他模型.glb…]` |
 | 导出离线网页 | 正常打包后运行 `node tools/html.mjs <游戏名> [输出.html]`，默认输出 `build/<游戏名>/<游戏名>.html` |
