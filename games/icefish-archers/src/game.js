@@ -1,5 +1,6 @@
 import {T,inlet,outlet,belts,steps,area,blocks,raw,chop,plate,dock,counter,floor} from './config.js';
 import {market,relative,face} from '../../../shared/playable/market.js';
+import {marketQueue} from '../../../shared/playable/market-queue.js';
 import {dist,clamp,hash,lerp,smooth,wrapA} from '../../../shared/playable/util.js';
 import {play} from '../../../shared/playable/audio.js';
 import {report} from '../../../shared/playable/platform.js';
@@ -7,6 +8,12 @@ import {report} from '../../../shared/playable/platform.js';
 export const engine=market(T,steps,[1.57,-13.42],(h,i)=>relative(h,-1.42,floor(...h.p)+1.03+i*.403+.10*h.motion.lift,.04*h.motion.sway));
 export const {G,hero:h,input,busy}=engine;
 export const state=()=>G;
+export const customerX=(col,row)=>8.63+col*1.17+.46*(1-Math.abs(row%2-1));
+export const railAt=x=>26.55-2.56*Math.max(0,Math.cos((x-17.57)*Math.PI/20.05));
+G.queue=marketQueue(3,10,col=>Math.ceil((T.customers-col)/16),(col,row)=>{
+  const x=customerX(col,row);
+  return [x,2.88,-railAt(x)-.15-row*.99];
+});
 h.heading=-Math.PI*.725;h.shotAt=-20;
 Object.assign(h.motion,{aim:1,upper:-2.24});
 const shoal=Array.from({length:T.school},(_,i)=>({
@@ -23,7 +30,7 @@ function spawn(f){
 }
 shoal.forEach(f=>spawn(f));
 Object.assign(G,{shoal,cargo:[],bolts:[],shots:0,volleys:0,kills:0,hits:0,crew:[],raw:0,fish:0,lifting:0,drawAt:0,plating:0,food:0,tray:0,plateFlight:0,
-  rawFlight:0,feeding:0,cut:0,portions:0,selling:0,handoffs:Array(15).fill(-10),lastSale:-20,cutAt:-20,nextShot:0,
+  rawFlight:0,feeding:0,cut:0,portions:0,selling:0,lastSale:-20,cutAt:-20,nextShot:0,
   sellTime:0,loadTime:0,feedTime:0,readyAt:0,recruit:[],passAt:-10,boardAt:Infinity});
 const near=(p,r)=>dist(h.p,p)<r;
 const pier=()=>h.p[0]<4.85&&h.p[1]<-.25&&h.p[1]>-18.96;
@@ -142,12 +149,10 @@ function advanceCargo(t){
 }
 function ship(hand,layer){
   const n=G.served+G.selling,at=landing(n);
-  const dst=[14.86+n%5*1.41,2.78,-25.04-Math.floor(n%15/5)*1.54];
   G.selling++;
   const deliver=()=>{
-    engine.fly('dish',at,dst,.29,2,()=>{
-      G.selling--;G.served++;G.lastSale=G.t;G.handoffs[n%15]=G.t;
-      engine.earn(dst,1);play('sell',{gap:.092,vol:.67});report(2023);
+    engine.serve('dish',at,.29,2,.095,1,()=>{
+      G.selling--;G.served++;play('sell',{gap:.092,vol:.67});report(2023);
     });
   };
   if(hand){G.passAt=G.t;engine.fly('dish',hand,at,.18,1.4,deliver)}

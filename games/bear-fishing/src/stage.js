@@ -9,7 +9,7 @@ import {Flock,orderIcon} from './flock.js';
 import {stage as camp} from './camp.js';
 import {createSchool} from './school.js';
 import {createNet} from './net.js';
-import {G,engine,onNet,rawPos,steakPos,recoil,load} from './game.js';
+import {G,engine,onNet,rawPos,steakPos,recoil,load,customerX,customerZ} from './game.js';
 import {steps,T as timings} from './config.js';
 
 const V=(...xyz)=>new T.Vector3(...xyz),H=Math.PI/2;
@@ -43,12 +43,26 @@ export async function build(){
     new T.MeshBasicMaterial({color:0x8b0313})),120,false);
   const shine=new Flock(scene,new T.Mesh(new T.OctahedronGeometry(.055),
     new T.MeshBasicMaterial({color:0xfff690})),100,false);
+  const puffs=new Flock(scene,new T.Mesh(new T.IcosahedronGeometry(.35,1),
+    new T.MeshBasicMaterial({color:0xf6f6ff,transparent:true,opacity:.47,depthWrite:false})),144,false);
+  const chips=new Flock(scene,new T.Mesh(new T.BoxGeometry(.13,.037,.091),
+    new T.MeshBasicMaterial({color:0x8af600})),144,false);
   const ghost=new Flock(scene,tuna(),10,false);
   for(const [,m] of ghost.parts){
     m.material=m.material.clone();
     m.material.emissive.setHex(0xff1665);m.material.emissiveIntensity=.39;
   }
-  const group=[school,fish,food,money,crowd,spears,sparks,shine,ghost];
+  const group=[school,fish,food,money,crowd,spears,sparks,shine,ghost,puffs,chips];
+  function checkout({p:[x,y,z],t:paid,id},t){
+    const u=(t-paid-.042)/.55;
+    if(u<0||u>=1)return;
+    for(let j=0;j<6;j++){
+      const a=j*2.4+id+z,r=.22+.47*u;
+      const dx=r*Math.cos(a),dz=r*Math.sin(a);
+      puffs.put(V(x-.31+dx,y-1.24+.18*j+u*.7,z+dz),a,(1-smooth(u))*(.74+.52*hash(a)));
+      chips.put(V(x-.16+dx*1.52,y-.65+u*(3+hash(a)*2.4-5*u),z+dz*1.52),a+u*7,1.14-u,a-u*6);
+    }
+  }
   function burst(x,y,z,u){
     if(u<0||u>=1)return;
     for(let j=0;j<12;j++){
@@ -58,6 +72,7 @@ export async function build(){
   }
   const stroke=school.parts[0][1].geometry.getAttribute('swimStroke');
   const demand=orders(scene,orderIcon(),orderIcon(true),[-2.13,-.48,1.23,3.02].map((z,i)=>[-7.14-i%2*.72,2.53,z]),1.01);
+  const front=i=>G.queue.columns[2+i*2].people[0];
   view=guide(G,steps,1,()=>0);
   const swim=createSchool(timings.school);
   const frustum=new T.Frustum(),vp=new T.Matrix4();
@@ -123,15 +138,19 @@ export async function build(){
     });
     if(frustum.intersectsBox(queueBounds)){
       for(let c=0;c<11;c++)for(let r=0;r<12;r++){
-        const p=c*2.22+r*4.42;
-        const age=c<3&&r>=2&&r<10?t-G.handoffs[c*8+r-2]:Infinity;
-        const receive=smooth((age+.2)/.2)*(1-smooth((age-.07)/.34));
-        const jump=.22*receive+.056*Math.max(0,Math.sin(t*7.47+p))**3;
-        crowd.put(V(-6.49-c*.788+.068*Math.sin(p+t*3)+.11*receive,jump,-3.84+r*.762+.094*Math.cos(p)),
-           1.27+.15*Math.sin(p),1.03,.032*Math.sin(p+t*4),-.087+.11*receive,[t,receive,p]);
+        const guest=G.queue.columns[r]?.slots[c];
+        if(guest?.scale===0)continue;
+        const p=c*2.22+r*4.42,row=guest?.row??c;
+        const receive=guest?smooth((t-guest.catchAt+.2)/.2):0;
+        const step=guest?.step||0,sway=Math.sin(t*15+p)*step;
+        const jump=.16*receive+.056*Math.max(0,Math.sin(t*7.47+p))**3+.09*Math.abs(sway);
+        crowd.put(V(customerX(row)+.068*Math.sin(p+t*3)+.11*receive,jump,customerZ(r)+.094*Math.cos(p)+.046*sway),
+           1.27+.15*Math.sin(p)+.13*sway,1.03*(guest?.scale??1),.032*Math.sin(p+t*4)+.08*sway,
+           -.087+.11*receive+.14*step,[t,receive,p]);
       }
+      for(const lane of G.queue.columns)if(lane)for(const sale of lane.sales)checkout(sale,t);
     }
-    demand(t,G.lastSale);
+    demand(t,front);
   }
   paint=(t,focus)=>{
     group.forEach(o=>o.begin());
@@ -150,8 +169,8 @@ export async function build(){
     const kick=recoil(t);
     for(const o of engine.bills.items)money.put(V(...o.p).add(V(kick.x,kick.y,kick.z)),H+h.heading,1.34);
     for(const o of G.flights){
-      const p=V(...o.p),u=o.age/o.duration;
-      if(o.kind==='bill')money.put(p,h.heading+H,1.34,.47*Math.sin(u*3.14));
+      const p=V(...o.p),u=Math.min(1,o.age/o.duration);
+      if(o.kind==='bill')money.put(p,h.heading+H+o.spin*Math.sin(u*Math.PI),1.34,.47*Math.sin(u*Math.PI));
       else if(o.kind==='spear')spears.put(p,o.yaw,1,0,-.3+.66*u);
       else if(o.kind==='steak')food.put(p,Math.PI+u,1.06,0,.34*Math.sin(u*3.14));
       else (o.kind==='stolen'?ghost:fish).put(p,h.heading-H+Math.sin(Math.PI*u),.96,H+.37*Math.sin(6*u));

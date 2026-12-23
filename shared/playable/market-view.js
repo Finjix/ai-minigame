@@ -2,7 +2,7 @@ import * as T from 'three';
 import * as base from '../../games/waterfall-fishing-sushi/src/world.js';
 import * as fx from '../../games/waterfall-fishing-sushi/src/fx.js';
 import * as UI from './ui.js';
-import {dist} from './util.js';
+import {dist,smooth} from './util.js';
 
 export function guide(G,steps,unit,floor,scale=1){
   fx.addStatic();
@@ -30,11 +30,12 @@ export function orders(scene,material,done,spots,size){
     const o=new T.Sprite(material);
     o.position.set(...p);scene.add(o);return o;
   });
-  return (t,last)=>{
+  return (t,front)=>{
     sprites.forEach((o,i)=>{
+      const guest=front(i);
       o.position.y=spots[i][1]+.09*Math.sin(t*4+i);
-      o.material=t-last<.48&&i%2===0?done:material;
-      o.scale.setScalar(size*(1+.045*Math.sin(t*4+i)));
+      o.material=t>=guest.catchAt?done:material;
+      o.scale.setScalar(size*(1+.045*Math.sin(t*4+i))*smooth(1-guest.row));
     });
   };
 }

@@ -8,11 +8,11 @@ import {painted,shadowPool} from './original/stage.js';
 import {makeRig,chefUpdater} from './original/puppets.js';
 import {createArrows,createHireEffect} from './original/equipment.js';
 import {batch} from './original/crowd.js';
-import {effects,BUBBLE,SOUP,STAR,SPECTRUM,PUFF,WAVE,LIME} from './original/effects.js';
+import {effects,BUBBLE,SOUP,STAR,SPECTRUM,PUFF,WAVE,LIME,GREEN} from './original/effects.js';
 import {wake} from './original/wake.js';
 import {create as makeWarning} from './original/warnings.js';
 import * as world from './world.js';
-import {G,engine,stack,catchSlot,hands,dish} from './game.js';
+import {G,engine,stack,catchSlot,hands,dish,customerX,railAt} from './game.js';
 import {floor,steps,T,inlet,outlet} from './config.js';
 import {conveyors} from './conveyor.js';
 import {loadRig} from './rig.js';
@@ -66,15 +66,25 @@ async function buildPads(scene){
     };
   });
 }
+function checkout({p:[x,y,z],t:paid,id},t,fx){
+  const u=(t-paid-.035)/.49;
+  if(u<0||u>=1)return;
+  for(let j=0;j<5;j++){
+    const a=j*2.4+x+id,r=.46+u*.92;
+    const dx=cos(a)*r,dz=sin(a)*r;
+    const size=(1.55+.73*hash(a))*(1-smooth(u));
+    fx.air([x+dx,-z+.46+dz,y-1.17+.38*j+u],PUFF,size,size,.84*(1-u),a);
+    fx.air([x+dx*1.42,-z+dz*1.42,y-.91+u*(7+hash(a)*4-10*u)],j%2?GREEN:LIME,.58,.58,1-u,a+u*5);
+  }
+}
 function makeQueue(scene,library,material){
   const groups=['Blue','Amber'].map(key=>batch(scene,library,material,key));
   const shadows=shadowPool(scene,2*T.customers,'Shadows',.24,0x2a203e);
   const cast=[];
   for(let g=0;g<2;g++)for(let n=0;n<T.customers;n++){
     const i=Math.floor(n/16),j=n%16,c=hash(n+4);
-    const x=8.63+j*1.17+.46*(i%2)+.09*sin(i*6.9+j*17)+g*22.41;
-    const rail=g?26.43:26.55-2.56*Math.max(0,cos((x-17.57)*PI/20.05));
-    cast.push({gold:g,x,y:rail+.814+i*.99+.084*cos(n),rail,row:i,col:j,
+    const guest=g?null:G.queue.columns[j]?.slots[i];
+    cast.push({gold:g,guest,row:i,col:j,dx:.09*sin(i*6.9+j*17)+g*22.41,dy:.084*cos(n),
       size:.923+.055*c,phase:n*2.4281,yaw:.053+.19*(c-.5),frequency:.115+.065*hash(n*4+2),side:c>.5?-1:1});
   }
   const c=world.camera.position,cam=[c.x,-c.z,c.y],screen=new Three.Vector3();
@@ -82,19 +92,21 @@ function makeQueue(scene,library,material){
     shadows.begin();groups.forEach(g=>g.begin());
     for(const p of cast){
       if(p.gold&&!G.unlocked.gate)continue;
-      screen.set(p.x,2,-p.y).project(world.camera);
+      const guest=p.guest,row=guest?.row??p.row;
+      if(guest?.scale===0)continue;
+      const cx=customerX(p.col,row)+p.dx,rail=p.gold?26.43:railAt(cx),y=rail+.814+row*.99+p.dy;
+      screen.set(cx,2,-y).project(world.camera);
       if(Math.abs(screen.x)>1.25||Math.abs(screen.y)>1.24)continue;
-      const customer=!p.gold&&p.row<3&&p.col>=5&&p.col<=9;
-      const age=customer?t-G.handoffs[5*p.row+p.col-5]:Infinity;
-      const take=age<.56;
-      p.catchAt=take?(t-age)*60+9:undefined;p.atRail=p.row===0;
-      const surge=Math.max(0,1-Math.abs(t-G.lastSale-.027*p.row)*1.75);
-      const hop=Math.max(0,sin(t*10.3+p.phase-.47*p.row))**3;
-      p.hop=hop*(.12+.11*Math.min(1,surge))+(take?.21*sin(PI*age/.56)**2:0);
-      const x=p.x+.102*sin(t*6.7+p.phase),push=.11*sin(t*8+p.phase)-.16*surge;
-      groups[p.gold].person(x,p.y+push,t*60,p,p.rail,.55+.39*hop,cam,shadows);
-      if(p.row===1&&p.col%5===2&&!take&&t-G.lastSale>.21)fx.air([x,p.y,5.26+p.hop+.13*cos(t*3+p.phase)],p.gold?SOUP:BUBBLE,3.1,3.1);
+      const take=guest&&t>=guest.catchAt-.15;
+      p.catchAt=take?guest.catchAt*60:undefined;p.atRail=row<.5;
+      const surge=Math.max(0,1-Math.abs(t-G.lastSale-.027*row)*1.75);
+      const hop=Math.max(0,sin(t*10.3+p.phase-.47*row))**3;
+      p.hop=hop*(.12+.11*surge)+(take?.21*smooth((t-guest.catchAt+.15)/.18):0);
+      const x=cx+.102*sin(t*6.7+p.phase),push=.11*sin(t*8+p.phase)-.16*surge;
+      groups[p.gold].person(x,y+push,t*60,p,rail,.55+.39*hop,cam,shadows);
+      if(row===1&&p.col%5===2&&!take&&t-G.lastSale>.21)fx.air([x,y,5.26+p.hop+.13*cos(t*3+p.phase)],p.gold?SOUP:BUBBLE,3.1,3.1);
     }
+    for(const lane of G.queue.columns)if(lane)for(const sale of lane.sales)checkout(sale,t,fx);
     shadows.end();groups.forEach(g=>g.end());
   };
 }
@@ -200,8 +212,8 @@ export async function build(){
     }
     for(const o of engine.bills.items)money.add(pos(o.p),noteSize,h.heading+PI/2);
     for(const o of G.flights){
-      const u=o.age/o.duration,a=sin(PI*u),p=pos(o.p);
-      if(o.kind==='bill')money.add(p,noteSize,[h.heading+PI/2+.64*a,.36*a,0]);
+      const u=Math.min(1,o.age/o.duration),a=sin(PI*u),p=pos(o.p);
+      if(o.kind==='bill')money.add(p,noteSize,[h.heading+PI/2+(.64+o.spin)*a,.36*a,.22*o.spin*a]);
       else if(o.kind==='fish'||o.kind==='pickup'){
         fish.add(p,4.47,[.074,-.434-.93*u,-.113+.51*a],{gold:a*.9});
         if(o.kind==='fish')fx.air(p,SPECTRUM,6.7,4.9,.64*a);

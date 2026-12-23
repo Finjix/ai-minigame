@@ -51,6 +51,8 @@ async function round(name,hz,at,angle) {
   const {T,belts,inlet,outlet}=await import('../games/'+name+'/src/config.js');
   const riding={feeder:0,dispatch:0};
   const automatic=at===Infinity;
+  const lanes=G.queue.columns.filter(Boolean);
+  let gap=false,advanced=false,refilled=false;
   if(automatic)steps(T,hz);
   let firstCatch=false;
   let previousGate=0;
@@ -89,6 +91,26 @@ async function round(name,hz,at,angle) {
       }
     }
     assert.equal(G.income,G.spent+G.hero.cash.n+G.hero.cash.pending);
+    let paid=0;
+    for(const lane of lanes){
+      const front=lane.people[0];
+      assert.equal(front.id,lane.head);
+      paid+=lane.head;
+      for(const sale of lane.sales)if(sale.id>=lane.head)paid++;
+      if(!automatic||!lane.sales.length)continue;
+      for(let j=0;j<lane.people.length;j++){
+        const p=lane.people[j];
+        assert.equal(p.id,lane.head+j);
+        assert.equal(lane.slots[p.id%lane.slots.length],p);
+        assert.ok(p.row>=j&&(!j||p.row>lane.people[j-1].row),'queue overtook a customer');
+      }
+      if(front.id){
+        gap||=front.row>=.99;
+        advanced||=front.row>.12&&front.row<.88&&front.step>0;
+        refilled||=front.row===0;
+      }
+    }
+    assert.equal(paid,ice?G.served:G.served-G.selling,'each delivered plate pays once');
     if(ice){
       assert.equal(G.shots,G.volleys*5);
       for(const o of G.cargo){
@@ -142,11 +164,13 @@ async function round(name,hz,at,angle) {
   }
   const label=[name,hz,at,G.step,G.target?.kind,G.hero.p].join(' ');
   assert.ok(G.endAt<100,label);
+  assert.ok(lanes.every(lane=>lane.head>0),'a service lane never advanced');
+  if(automatic)assert.ok(gap&&advanced&&refilled,'missing gap, walk or refill');
   if(automatic)assert.ok(firstCatch,'catch animation never exercised');
   if(ice){
     assert.equal(G.crew.length,6);
     assert.ok(riding.feeder>hz&&riding.dispatch>hz,'both belts must carry goods');
-    assert.ok(recovered>0&&G.handoffs.every(t=>t>0));
+    assert.ok(recovered>0);
     assert.ok(minFish>=6&&maxBolts<=200,label+' river '+minFish+' arrows '+maxBolts);
     assert.equal(G.spent,180);
   }else{
@@ -180,6 +204,34 @@ try {
 // Optional renderer checks use the built packages served by tools/serve.mjs.
 if(process.argv.includes('--view')){
   const {withPreview}=await import('./preview.mjs');
+  // Frame the whole line for the first sale. Check the rendered
+  // instances too: a valid logical row can still be lost to a broken pose.
+  for(const game of ['bear-fishing','icefish-archers']){
+    const result=await withPreview(game,'',page=>page.evaluate(async ice=>{
+      const d=window.__dbg,g=d.GM.G;
+      d.paused=true;
+      d.look=ice?[17.5,1.7,-36,45]:[-6,1.1,.3,10.5];
+      const scene=d.world.scene;
+      const bodies=ice?scene.getObjectByName('Blue • Coat'):scene.getObjectByName('Market queue').children[0];
+      const frame=()=>new Promise(resolve=>{window.__cap=resolve});
+      const counts=[];
+      let t=g.t;
+      while(!g.income&&t<14)d.GM.update(t+=1/30,1/30,true);
+      for(let i=0;i<=60;i++){
+        if(i%3===0){
+          await frame();
+          counts.push(bodies.count);
+          if(!bodies.instanceMatrix.array.subarray(0,bodies.count*16).every(Number.isFinite))
+            throw Error('invalid customer transform');
+        }
+        d.GM.update(t+=1/30,1/30,true);
+      }
+      return {counts,paid:g.income};
+    },game==='icefish-archers'));
+    const {counts,paid}=result;
+    assert.ok(paid>0&&counts[0]>40&&Math.min(...counts)<counts[0]&&counts.at(-1)===counts[0],game+' queue '+counts);
+    log(game,'customers during first sale',counts.join(' '));
+  }
   await withPreview('bear-fishing','',async page=>{
     const {fish,visible,variation}=await page.evaluate(()=>{
       const {world:{scene},T}=window.__dbg;

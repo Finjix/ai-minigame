@@ -1,5 +1,6 @@
 import {T,steps,lake,counter,area,blocks} from './config.js';
 import {market,point,relative,face} from '../../../shared/playable/market.js';
+import {marketQueue} from '../../../shared/playable/market-queue.js';
 import {dist,clamp,smooth} from '../../../shared/playable/util.js';
 import {play} from '../../../shared/playable/audio.js';
 import {report} from '../../../shared/playable/platform.js';
@@ -7,9 +8,12 @@ import {report} from '../../../shared/playable/platform.js';
 export const engine=market(T,steps,[.12,15.03],(h,i)=>relative(h,-.55,.71+i*.146+.051*h.motion.lift,.02*h.motion.sway));
 export const {G,hero:h,input,busy}=engine;
 export const state=()=>G;
+export const customerX=row=>-6.49-row*.788;
+export const customerZ=col=>-3.84+col*.762;
+G.queue=marketQueue(2,8,()=>11,(col,row)=>[customerX(row)+.35,1.69,customerZ(col)]);
 Object.assign(G,{gate:0,gateUntil:-1,guards:0,hiredAt:-100,trip:0,castAt:-100,fish:0,landed:0,stolen:0,cut:0,
   raw:0,food:0,loading:0,selling:0,cutTime:0,cutAt:-10,sendTime:0,passAt:-10,lastSale:-100,
-  handoffs:Array(24).fill(-10),raid:[],guardsList:[],hitAt:-100,defended:0});
+  raid:[],guardsList:[],hitAt:-100,defended:0});
 const bill=()=>h.cash.n+h.cash.pending;
 const near=(q,r)=>dist(q,h.p)<r;
 export const onNet=()=>G.t-G.castAt<T.cast;
@@ -159,13 +163,12 @@ function kitchen(t,dt){
     G.saleTime-=dt;
     while(G.food&&G.saleTime<=0){
       G.saleTime+=.042;
-      const guest=G.served%24;
-      const dst=[-6.5-Math.floor(guest/8)*.78,1.84,-2.29+guest%8*.72];
-      G.handoffs[guest]=t+.28;
+      // The first customers hold their steaks until the rest of the row catches up.
+      const hold=.063+.031*(7-G.served%8);
       const amount=G.guards?2:1;
       G.selling++;
-      engine.fly('steak',steakPos(--G.food),dst,.28,.83,()=>{
-        G.selling--;G.lastSale=G.t;engine.earn(dst,amount);play('sell',{gap:.09});report(2023);
+      engine.serve('steak',steakPos(--G.food),.28,.83,hold,amount,()=>{
+        G.selling--;play('sell',{gap:.09});report(2023);
       });
       G.served++;
     }

@@ -1,7 +1,7 @@
 const beltBuild=1.09;
 export const T={
   start:1.5,idle:2.5,busyGap:.6,busyWait:3,busyMax:8,mid:60,midDur:5,endAfter:beltBuild+4,cap:115,endJump:5,
-  speed:3.39,stride:3.85,billDisplay:27,payGap:.049,cast:2.65,
+  speed:3.39,stride:3.85,billDisplay:27,cashArc:2.18,payGap:.049,cast:2.65,
   beltLength:18.55,beltBuild,beltSpeed:10.4,beltPitch:1.12,school:268
 };
 export const lake=[.12,16.22],counter=[-2.82,2.27];

@@ -112,9 +112,11 @@ export function batch(parent,library,paint,prefix){
       const beat=pushCycle[(Math.round(f)-(grip?.[0]||0)+100)%100];
       const strideKeys=p.joints?.[5];
       const moving=strideKeys&&f>=strideKeys[0]&&f<=strideKeys[1];
-      const phase=moving?(Math.round(f)-strideKeys[0]+strideKeys[2]+50)%50:0;
-      const cycle=moving?gait[phase]:null;
-      const walking=moving?strideKeys[3]*(1-blend)*(1-receiving)*ease(strideKeys[0],strideKeys[0]+8,f)*ease(strideKeys[1],strideKeys[1]-10,f):0;
+      const march=moving?strideKeys[3]*ease(strideKeys[0],strideKeys[0]+8,f)*ease(strideKeys[1],strideKeys[1]-10,f):p.guest?.step||0;
+      const offset=moving?strideKeys[2]-strideKeys[0]:Math.round(p.phase);
+      const phase=(Math.round(f)+offset+50)%50;
+      const walking=march*(1-blend)*(1-receiving);
+      const cycle=walking?gait[phase]:null;
       const salute=moving&&strideKeys[4]?ease(17,4,Math.abs(f-strideKeys[4])):0;
       const breathing=sin(f*.059+p.phase);
       const step=sin(f*.277+p.phase);
@@ -162,10 +164,12 @@ export function batch(parent,library,paint,prefix){
       let by=y+.882*dx+(camera[1]-y)*t+delta.z;
       by=max(by,fy+.607);
       const tuck=max(0.,fy+1.061-by);
+      const size=p.guest?.scale??1;
+      root.scale.multiplyScalar(size);
       at(root,bx,by,-.18+p.hop);
       root.updateMatrix();
       append(coat,body);append(head,face);
-      shadows.add(bx+.103,by-.057,-.18,.94,.8);
+      shadows.add(bx+.103,by-.057,-.18,.94*size,.8*size);
       const brace=reach;
       const forward=by-fy;
       for(let s=-1;s<=1;s+=2){

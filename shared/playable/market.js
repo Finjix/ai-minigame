@@ -1,7 +1,7 @@
 // Movement, flying inventory and payment common to the two winter markets.
 import {moveManual} from './joystick.js';
 import {walk,route} from './pathfinding.js';
-import {clamp,dist,damp,lerp,wrapA} from './util.js';
+import {clamp,dist,damp,hash,lerp,wrapA} from './util.js';
 import {createWallet} from './wallet.js';
 import {play} from './audio.js';
 import {report} from './platform.js';
@@ -40,8 +40,17 @@ export function market(T,steps,spawn,billSlot){
     if(v&&!hero.wait)hero.waitT=G.t;
     hero.wait=!!v;
   }
-  function item(kind,p){
+  let note=0;
+  function item(kind,p,pop=false){
     return {kind,p:[...p],kill(){this.dead=true},goto(to,duration,height,done){
+      // Only incoming notes scatter. The same mesh can later pay for a tile.
+      if(pop){
+        const n=note++;
+        this.angle=n*2.4;this.spin=hash(n)*5-2.5;
+        duration+=.19+.08*hash(n+1);
+        height=T.cashArc*(.72+.48*hash(n+2));
+        pop=false;
+      }else this.spin=0;
       Object.assign(this,{to,start:this.p.slice(),duration,height,done,age:0});
       G.flights.push(this);
       return this;
@@ -52,21 +61,33 @@ export function market(T,steps,spawn,billSlot){
   }
   const bills={items:[],get n(){return this.items.length},slot:i=>()=>billSlot(hero,i),
     put(o){this.items.push(o)},pop(){return this.items.pop()}};
-  hero.cash=createWallet(bills,T.billDisplay,p=>item('bill',p),()=>{
+  hero.cash=createWallet(bills,T.billDisplay,(p,opts)=>item('bill',p,opts.pop),()=>{
     act();play('coin',{vol:.67,gap:.07});
   });
-  function earn(p,count){
-    G.income+=count;
-    hero.cash.receive(p,count);
+  function serve(kind,from,flight,height,hold,count,done){
+    const guest=G.queue.reserve(G.t+flight);
+    const food=fly(kind,from,guest.to,flight,height,o=>{
+      guest.pay(G.t,o.p);
+      G.lastSale=G.t;G.income+=count;
+      hero.cash.receive(o.p,count);
+      done();
+    });
+    food.hold=hold;
   }
   function tick(t,dt){
     G.t=t;
+    G.queue.update(t);
     for(let i=G.flights.length-1;i>=0;i--){
       const o=G.flights[i],u=Math.min(1,(o.age+=dt)/o.duration);
       const dst=o.to();
-      for(let j=0;j<3;j++)o.p[j]=lerp(o.start[j],dst[j],u);
+      const travel=o.spin?u*u:u;
+      for(let j=0;j<3;j++)o.p[j]=lerp(o.start[j],dst[j],travel);
+      if(o.spin){
+        const spread=4*u*(1-u)*T.cashArc*.42;
+        o.p[0]+=spread*Math.cos(o.angle);o.p[2]+=spread*Math.sin(o.angle);
+      }
       o.p[1]+=4*u*(1-u)*o.height;
-      if(u===1){G.flights.splice(i,1);o.done?.(o)}
+      if(o.age>=o.duration+(o.hold||0)){G.flights.splice(i,1);o.done?.(o)}
     }
   }
   // Pose only. Input, inventory and all of the interaction tests use the live state.
@@ -121,5 +142,5 @@ export function market(T,steps,spawn,billSlot){
     h.run=Math.min(1,distance/(T.speed*dt));
     h.phase+=distance*T.stride;
   }
-  return {G,hero,input,bills,act,busy,wait,fly,earn,pay,move,tick,animate};
+  return {G,hero,input,bills,act,busy,wait,fly,serve,pay,move,tick,animate};
 }
