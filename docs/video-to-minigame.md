@@ -212,6 +212,7 @@ node tools/wxide.mjs get_simulator_console --project $project --command "grep -n
 
 - 用户要离线网页时，用 `node tools/html.mjs $game` 导出，按 `file://` 打开并截图确认。需要放到桌面时用 `[Environment]::GetFolderPath('Desktop')` 获取实际目录。
 - 用户要求上传开发版本时按[上传说明](tryplay-upload.md)操作。
+- 用户要求正式上线时，逐个试玩 AppID 执行[正式上线门禁](tryplay-upload.md#正式上线门禁)。先下线旧版并回查，再提审或上线新版。发布后确认只有目标版本在线。
 
 ## 换皮
 

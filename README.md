@@ -2,7 +2,7 @@
 
 把玩法视频改编为微信原生小游戏，也可以从[游戏列表](#小游戏)选一款做[迭代、换皮或玩法衍生](docs/video-to-minigame.md#基于已有游戏迭代)。每款游戏独立打包，浏览器预览和微信开发者工具使用同一份 Three.js 代码。
 
-[制作流程](docs/video-to-minigame.md) · [交付自查与排错](docs/lessons.md) · [试玩上传](docs/tryplay-upload.md) · [Agent 指南与定稿规则](AGENTS.md)
+[制作流程](docs/video-to-minigame.md) · [交付自查与排错](docs/lessons.md) · [试玩上传](docs/tryplay-upload.md) · [正式上线门禁](docs/tryplay-upload.md#正式上线门禁) · [Agent 指南与定稿规则](AGENTS.md)
 
 ## 快速开始
 

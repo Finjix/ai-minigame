@@ -6,6 +6,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import puppeteer from 'puppeteer-core';
 import { browserPath } from './preview.mjs';
+import { assertAllOffline } from './tryplay-gate.mjs';
 
 const dir = path.resolve(import.meta.dirname, '../build/tryplay');
 const port = 9333;
@@ -30,6 +31,8 @@ const usage = `node tools/tryplay.mjs <命令>
   list [关键词]                   查找试玩 AppID
   create <名称> [--game 名称] [--bind 小游戏AppID]
   versions <试玩AppID…>           查看开发版本
+  release-check <试玩AppID> [--bind 小游戏AppID]
+                                  只读上线门禁，旧版未全部下线或状态不明时退出失败
   qr <试玩AppID…>                 保存最新开发版本的体验码`;
 
 async function running() {
@@ -105,12 +108,12 @@ async function openPlatform(page) {
 const data = (frame, endpoint, options) => frame.evaluate(async (url, options) => {
   const response = await fetch(url, options);
   const result = await response.json();
-  if (!response.ok || !result.data) throw new Error(result.errmsg || '平台未返回数据，请检查登录状态');
+  if (!response.ok || result.errcode || !result.data) throw new Error(result.errmsg || '平台未返回数据，请检查登录状态');
   return result.data;
 }, cgi + endpoint, options);
 
-async function accounts(frame, name = '') {
-  const filter = { bind_appid: '', appid: '', playable_nick_name: name };
+async function accounts(frame, name = '', appid = '') {
+  const filter = { bind_appid: '', appid, playable_nick_name: name };
   const query = encodeURIComponent(JSON.stringify({ cur_page: 0, per_page: 99, filter }));
   return (await data(frame, 'getplayableaccountlistforfuwu?data=' + query)).account_list || [];
 }
@@ -150,11 +153,22 @@ async function create(frame, name) {
   console.log('APPID ' + account.appid);
 }
 
-async function previewCode(frame, id, version) {
-  const { preview_appid } = await data(frame, 'getplayableversionlistforfuwu', {
+function onlineVersions(frame, id, page) {
+  return data(frame, 'getplayableversionlistforfuwu', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ cur_page: 0, per_page: 10, appid: id, filter: { version_nick_name: '' } }),
+    body: JSON.stringify({ cur_page: page, per_page: 10, appid: id, filter: { version_nick_name: '' } }),
   });
+}
+
+async function releaseCheck(frame, id) {
+  const account = (await accounts(frame, '', id)).find(a => a.appid === id);
+  if (!account || account.bind_appid !== values.bind) throw new Error(`无法确认 ${id} 关联的小游戏为 ${values.bind}，禁止上线`);
+  const count = await assertAllOffline(id, page => onlineVersions(frame, id, page));
+  console.log('PASS', id, account.playable_nick_name, count ? `${count} 个旧版均已下线` : '无历史版本');
+}
+
+async function previewCode(frame, id, version) {
+  const { preview_appid } = await onlineVersions(frame, id, 0);
   if (!preview_appid) throw new Error('平台未返回 preview_appid');
   const query = new URLSearchParams({ appid: preview_appid, path: version.preview_path });
   const bytes = await frame.evaluate(async url => {
@@ -193,6 +207,9 @@ async function run(page) {
     case 'create':
       await create(frame, args[0]);
       break;
+    case 'release-check':
+      await releaseCheck(frame, args[0]);
+      break;
     case 'versions':
     case 'qr':
       for (const id of args) await versions(frame, id);
@@ -205,7 +222,8 @@ async function main() {
     if (await running()) await (await puppeteer.connect({ browserURL })).close();
     return;
   }
-  if (!['start', 'login', 'games', 'list', 'create', 'versions', 'qr'].includes(command)) throw new Error(usage);
+  if (!['start', 'login', 'games', 'list', 'create', 'versions', 'qr', 'release-check'].includes(command)) throw new Error(usage);
+  if (command === 'release-check' && (args.length !== 1 || !args[0])) throw new Error(usage);
   if (['create', 'versions', 'qr'].includes(command) && !args[0]) throw new Error(usage);
   await start();
   if (command === 'start') return console.log('Edge 在 ' + port);

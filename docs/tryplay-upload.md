@@ -1,6 +1,25 @@
-# 上传微信试玩开发版本
+# 微信试玩开发版上传与正式发布
 
-仅在用户要求时上传。服务商平台负责创建试玩 AppID、关联小游戏和管理版本，微信开发者工具负责上传代码。上传开发版本不包含提审或发布。
+仅按用户要求操作。微信开发者工具负责上传代码，服务商平台负责创建试玩 AppID、关联小游戏和管理版本。只要求上传开发版时，完成第 1–3 步即停止，保留线上版本。正式发布须通过[正式上线门禁](#正式上线门禁)。
+
+## 正式上线门禁
+
+**先下线旧版，回查通过后才能上线新版。** 提审后会自动上线时，门禁必须在提审前完成。手动发布、批量发布和临时脚本都遵守同一顺序。
+
+1. 准备好目标开发包，核对版本号和包 ID。按工程配置中的**试玩 AppID** 核对平台名称和关联小游戏。逐个试玩处理，不动同一小游戏下的其他试玩。`versions` 只查开发版，不能用来判断旧版是否在线。
+2. 在服务商平台的「线上版本」查看全部历史。若目标包已在线，停止重复发布。对照版本号和线上版本 ID，先下线该试玩所有仍为「已发布」的旧版。下线可能影响在投广告。
+3. 提交前立即运行下方只读检查。首次发布须查明确无历史版本，更新时须确认所有旧版均为「已下线」。下线失败、有版本发布中、数据不全或查询失败时，停止提审和上线。排除问题后重新检查，禁止先上新再下旧。
+
+```powershell
+# 沿用下方上传流程中的 $project，保持服务商平台登录
+$appId = (Get-Content -Raw "$project/project.config.json" | ConvertFrom-Json).appid
+node tools/tryplay.mjs release-check $appId
+if ($LASTEXITCODE -ne 0) { throw "上线门禁未通过，停止发布 $appId" }
+```
+
+检查默认核对「无尽冬日」的关联，其他小游戏加 `--bind <小游戏AppID>`。命令只做回查，不会下线、提审或发布。确认输出为目标试玩的 `PASS` 且退出码为 0 才能继续，不能复用上次检查结果或绕过门禁调用发布接口。
+
+上线后再查「线上版本」，确认只有目标版本为「已发布」，旧版均已下线。记录试玩 AppID、旧版 ID 和下线结果、新版版本号、线上版本 ID、正式包 ID 及上线时间。未确认时报告实际状态，不重复提交。
 
 ## 选择试玩 AppID
 
@@ -176,7 +195,7 @@ node tools/wxide.mjs upload --project $project --upload-version $version --desc 
 $appId = (Get-Content -Raw "$project/project.config.json" | ConvertFrom-Json).appid
 node tools/tryplay.mjs versions $appId
 node tools/tryplay.mjs qr $appId
-node tools/tryplay.mjs stop
+node tools/tryplay.mjs stop  # 还要正式发布时，完成上线回查后再关闭
 ```
 
 `versions` 和 `qr` 均可传多个 AppID。逐个对照版本号、上传时间、上传人、备注和试玩包 ID。更新上表，向用户提供试玩 AppID、版本号、试玩包 ID 和 `build/tryplay/preview-<AppID>.jpg` 体验码。说明提审状态和 iOS、安卓实测情况。
