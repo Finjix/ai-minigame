@@ -1,5 +1,6 @@
 // 先编译雪境营地和冰晶矿场，启动 node tools/serve.mjs。只在测试浏览器内固定每次绘制的时钟。
 import assert from 'node:assert/strict';
+import { checkPace } from './pace.mjs';
 import { withPreview } from '../../../tools/preview.mjs';
 import { mining,pick } from '../../snow-camp-24/src/mining.js';
 import { createGame } from '../src/game.js';
@@ -55,10 +56,11 @@ for(let tier=1;tier<=3;tier++){
 for(const rate of [24,25,30,40,60,90,120,144,240]){
   const m=createGame({rules:mining,flow:false}),g=m.G;
   // 包括首次进入、撤出后再打、帮手各自的首击。相邻两帧的转角不能超过该档速度。
-  const seen=new Set();
-  for(let f=1; f/rate<Math.min(g.endAt,80);f++){
+  const seen=new Set(),pace=checkPace(m);
+  for(let f=1; f/rate<Math.min(g.endAt,T.cap);f++){
     const actors=[g.hero,...g.helpers],before=actors.map(a=>[a.cut,a.toolAngle??0]);
     m.update(f/rate,1/rate,f/rate>=T.start);
+    pace(1/rate);
     for(const [k,a] of actors.entries()){
       const [cut,angle]=before[k],sign=k?1:-1;
       const turn=sign*(a.toolAngle-angle);
@@ -71,7 +73,7 @@ for(const rate of [24,25,30,40,60,90,120,144,240]){
     }
   }
   assert.equal(seen.size,3);
-  assert.ok(g.unlocked.dispatch<T.mid&&g.spent===1800&&g.meatLost===0);
+  assert.ok(g.unlocked.dispatch>=T.mid&&g.endAt<T.cap&&g.spent===1800&&g.meatLost===0);
   assert.equal(g.helpers.length,2);
   assert.deepEqual(g.hp,[0,0,0,0]);
   assert.deepEqual(g.strikes.slice(2),[24,30]);
@@ -81,6 +83,7 @@ console.log('矿镐三档实测首击起三秒敲击 6、9、12 次，每次 4 �
 
 // 用实包的矿镐网格检查停顿、脱刃方向和下一次命中的衔接。固定站位，排除绕怪走位的影响。
 await withPreview('snow-camp-24','speed=1',async page=>{
+  await page.waitForFunction(()=>window.__dbg.st().readyT>=0);
   const turns=await page.evaluate(async p=>{
     const {GM,world,T}=window.__dbg,g=GM.G,h=g.hero;
     const rotor=world.scene.getObjectByName('Whirling axes'),{axe}=rotor.parts.axes[0];
@@ -133,12 +136,15 @@ await withPreview('snow-camp-24','speed=1',async page=>{
     return turns;
   },L.zones[0].p);
   for(const {tier,approach,maxStep,error,locked,drift,min,arc,tilt,hit} of turns){
-    assert.ok(approach>1 && maxStep<=2*Math.PI/pick.gap[tier]/60+1e-5 && error<1e-5,'镐尖未旋转到目标就命中');
+    assert.ok(approach>1 && maxStep<=2*Math.PI/pick.gap[tier]/60+1e-5 && error<1e-5,'镐尖未旋转到目标就命中 '+JSON.stringify({tier,approach,maxStep,error}));
     assert.ok(hit && locked===7 && drift<1e-5,'命中后镐尖未锁定 7 帧');
     assert.ok(min>0 && tilt===0,'矿镐脱刃时回弹或抬柄');
     assert.ok(Math.abs(arc-2*Math.PI)<1e-5,'下一击未转满一圈');
     console.log(tier+' 档入圈后第 '+approach+' 帧命中，停顿 '+locked+' 帧，镐尖偏移 '+drift.toFixed(5)+'，随后同向旋转 360°');
   }
+}, {
+  // 在首帧前固定测试时钟，避免慢机加载耗时叠到第一次 1/60 秒采样里。
+  setup:page=>page.evaluateOnNewDocument(()=>{performance.now=()=>1000;})
 });
 
 async function sample(game,manual){

@@ -95,8 +95,8 @@ export function createGame({play=noop,report=noop,vibrate=noop,log=false,flow=tr
     } else if(auto && waypoint) {
       const [x,z]=waypoint,dx=x-from[0],dz=z-from[1],d=Math.hypot(dx,dz);
       if(d>.001) {
-        // 夹击和侧闪保持原速度，留出猎手换位与反击的时间。
-        const speed=Math.min(side||g.target.id==='pair'?T.speed:(extra?.autoRun??T.autoRun),d/dt);
+        // 赶路、夹击和侧闪都按摇杆满幅速度移动，抵达拐点时只走剩余路程。
+        const speed=Math.min(T.speed,d/dt);
         h.heading=turn(h.heading,Math.atan2(dx,dz),dt*13);
         move(h,speed*dx/d,speed*dz/d,dt);
       }
@@ -259,16 +259,14 @@ export function createGame({play=noop,report=noop,vibrate=noop,log=false,flow=tr
     for(let i=0;i<g.battles.length;i++)collect(i);
   }
   function work() {
-    // 自动搬运按一单一批，逐件预占容量。手动接管后仍按原节奏逐件取放。
-    const batch=auto?T.order:1;
+    // 只用自动目标选择作业区域，手动和自动共用逐件取放的冷却。
     const at=(id,p,r)=>(!auto || g.target.id===id) && near(h.p,p,r);
     g.cooking=at('heat',L.hearth,T.feedRadius);
     g.servingZone=at('sell',L.sell,85);
     if(g.cooking && size('raw')>0 && size('grill')<80) {
       wait='heat';
       if(h.raw && nowReady('heat',T.feedGap)){
-        const count=Math.min(batch,h.raw,80-size('grill'));
-        for(let k=0;k<count;k++)cargo.cook(packPoint(h,'raw',--h.raw),null,k*.01);
+        cargo.cook(packPoint(h,'raw',--h.raw),null);
         acted();
         play('drop',{vol:.36,gap:.092});
       }
@@ -281,8 +279,7 @@ export function createGame({play=noop,report=noop,vibrate=noop,log=false,flow=tr
       if(size(id) || !hot || g.supply)wait=id;
       if(stock[id] && nowReady('take',T.takeGap)) {
         const kind=hot?'cooked':'raw';
-        const count=Math.min(batch,stock[id],T.capacity-size(kind));
-        for(let k=0;k<count;k++)cargo.transfer(kind,slot(id,--stock[id]),kind,.176,49,k*.01);
+        cargo.transfer(kind,slot(id,--stock[id]),kind,.176,49);
         acted();
         break;
       }
@@ -290,8 +287,7 @@ export function createGame({play=noop,report=noop,vibrate=noop,log=false,flow=tr
     if(g.servingZone && size('cooked')) {
       wait='serve';
       if(h.cooked && size('counter')<64 && nowReady('drop',T.dropGap)){
-        const count=Math.min(batch,h.cooked,64-size('counter'));
-        for(let k=0;k<count;k++)cargo.transfer('cooked',packPoint(h,'cooked',--h.cooked),'counter',.223,81,k*.01);
+        cargo.transfer('cooked',packPoint(h,'cooked',--h.cooked),'counter',.223,81);
         acted();
         play('sell',{vol:.31,gap:.075});
       }

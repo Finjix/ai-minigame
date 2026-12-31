@@ -20,7 +20,7 @@ export const T = {
   lootDelay:.85, lootGap:.05, haulGap:.066,
   hearthClearance:177, feedRadius:216, takeRadius:146,
   meatLossRate:.2, meatLossCap:8, pushTime:.21, pushDistance:72,
-  speed:473, autoRun:880, helperSpeed:365, helperRange:305, sidestepSpeed:465, capacity:48, bill:5, billDisplay:32, order:4, revenue:50,
+  speed:473, helperSpeed:365, helperRange:305, sidestepSpeed:465, capacity:48, bill:5, billDisplay:32, order:4, revenue:50,
   axe2:200, attacks:[0,2,4,6], blades:[0,1,3,6], attackGap:.38, harvestGap:.395, helperDamage:2,
   hitStop:.115, killStop:.145, axeReturn:.06, shakeTime:.13, shakePx:2.5,
   feedGap:.059, takeGap:.041, dropGap:.043, saleGap:.306, beltGap:.152, beltSpeed:385,

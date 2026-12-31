@@ -33,8 +33,7 @@ export const throwTime=.315,spearRange=624;
 export const iceHits=4,iceInterval=.39;
 
 export function rescue({g,hit,play}){
-  // 自动赶路略快，给四次破冰动作留时间，侧闪和手动移动仍按原速度。
-  const h=g.hero,autoRun=990;
+  const h=g.hero;
   rearPaths(g);
   const s=g.rescue={cells:[],team:[],shots:0,landed:0,damage:[0,0,0,0],swing:null};
   for(const [i,group] of camps.entries()){
@@ -55,7 +54,7 @@ export function rescue({g,hit,play}){
     const range=dist(h.p,a.aim);
     const reach=dist(h.p,to);
     if(range>a.radius+15)return dist(to,a.aim)>a.radius+20;
-    const u=Math.min(1,Math.max(0,a.impact-g.time-.046)*autoRun/(reach||1));
+    const u=Math.min(1,Math.max(0,a.impact-g.time-.046)*T.speed/(reach||1));
     return Math.hypot(h.p[0]+(to[0]-h.p[0])*u-a.aim[0],h.p[1]+(to[1]-h.p[1])*u-a.aim[1])>a.radius+15;
   }
   function route(goal){
@@ -199,5 +198,5 @@ export function rescue({g,hit,play}){
     const k=clamp((926-x)/276);
     return [x+k*168,0,z-16-k*94,1080+k*50];
   }
-  return {autoRun,route,afterCombat,focus,passing,working:()=>working};
+  return {route,afterCombat,focus,passing,working:()=>working};
 }

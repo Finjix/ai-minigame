@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { withPreview } from '../../../tools/preview.mjs';
 
 await withPreview('snow-camp','speed=1',async page=>{
+  await page.waitForFunction(()=>window.__dbg.st().readyT>=0);
   const {frames,hold,shake,peak,release,flashes}=await page.evaluate(async()=>{
     const d=window.__dbg,{GM:{G:g},T,world}=d;
     const {scene,camera}=world,rotor=scene.getObjectByName('Whirling axes');
@@ -11,7 +12,15 @@ await withPreview('snow-camp','speed=1',async page=>{
     async function step(dt){
       const before=g.time;
       now+=dt*1000;
-      while(g.time===before)await new Promise(r=>setTimeout(r,4));
+      while(g.time===before&&!d.flow.ended){
+        // 测试页冻结了帧时钟，中间页期间仍要推进倒计时，关闭后继续逐帧采样。
+        if(d.mid().on){
+          now+=(T.midDur+.05)*1000;
+          while(d.mid().on)await new Promise(r=>setTimeout(r,4));
+          now+=dt*1000;
+        }
+        await new Promise(r=>setTimeout(r,4));
+      }
     }
     while(g.time<1.4)await step(Math.min(.1,1.4-g.time+.001));
     while(!g.hero.cut && g.time<2)await step(1/60);
@@ -31,10 +40,10 @@ await withPreview('snow-camp','speed=1',async page=>{
         travel:Math.hypot(x-cut.x,z-cut.z),drift:blade().distanceTo(contact),offset:arm.position.length()});
     }
     // 主角已离开猛犸猎场、猎手独自战斗时，镜头不能跟着远处的挥斧震动。
-    while(!g.battles[1].assisted && g.time<38)await step(.15);
+    while(!g.battles[1].assisted && g.time<T.mid)await step(.15);
     if(!g.battles[1].assisted || g.time-g.hero.cut.t<T.shakeTime)throw Error('没有观察到猎手独自攻击');
     const last=g.battles[1].assisted;
-    while(g.battles[1].assisted===last && g.time<39)await step(1/30);
+    while(g.battles[1].assisted===last && g.time<T.mid)await step(1/30);
     if(g.battles[1].assisted===last)throw Error('猎手没有继续进攻');
     const p=camera.projectionMatrix.elements;
     if(p[8] || p[9])throw Error('远处猎手攻击时镜头偏移');
@@ -48,7 +57,7 @@ await withPreview('snow-camp','speed=1',async page=>{
       if(!surfaces.size || !shadows.size)throw Error(name+' 缺少实体或投影');
       const uniforms=mat=>world.renderer.properties.get(mat).uniforms;
       let strikes=0,restored=0;
-      while(!d.flow.ended && g.time<60 && (g.hp[i] || g.time-g.battles[i].deadAt<.21)){
+      while(!d.flow.ended && g.time<T.cap && (g.hp[i] || g.time-g.battles[i].deadAt<.21)){
         await step(g[i===2?'inlet':'glacier']?1/30:.15);
         if(!g.strikes[i])continue;
         const age=g.time-g.hit[i];
@@ -87,4 +96,7 @@ await withPreview('snow-camp','speed=1',async page=>{
   }
   console.log('首击停顿',hold*1000,'ms，场景偏移峰值',frames[0].px.toFixed(1),'px，回正',shake*1000,'ms，摇杆投影不变');
   console.log('60 fps 命中停顿',locked.length,'帧，主角位移',locked.at(-1).travel.toFixed(1),'，刃口位移',Math.max(...locked.map(f=>f.drift)).toFixed(5));
+}, {
+  // 在首帧前固定测试时钟，避免慢机加载耗时叠到第一次 1/60 秒采样里。
+  setup:page=>page.evaluateOnNewDocument(()=>{performance.now=()=>1000;})
 });

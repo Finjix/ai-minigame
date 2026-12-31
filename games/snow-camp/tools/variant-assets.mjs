@@ -1,4 +1,4 @@
-// 复用 22 的资源，从现有工程烘焙 24 的晶矿、金锭和矿镐。无需外部素材或浏览器。
+// 复用 22 的资源，从现有工程烘焙 24 的矿具和 25 的水囊、月牙刃。无需外部素材或浏览器。
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync, deflateRawSync } from 'node:zlib';
@@ -11,11 +11,11 @@ import sharp from 'sharp';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const assets=game=>root+game+'/minigame/assets/';
 const src=assets('snow-camp');
-const path=n=>assets('snow-camp-'+n);
+const path=n=>assets(n===25?'desert-well-25':'snow-camp-'+n);
 const selected=process.argv.slice(2).map(Number);
-if(selected.some(n=>![23,24].includes(n)))throw Error("仅支持试玩 23、24");
+if(selected.some(n=>![23,24,25].includes(n)))throw Error("仅支持试玩 23、24、25");
 const want=n=>!selected.length||selected.includes(n);
-for(const n of [23,24])if(want(n)){
+for(const n of [23,24,25])if(want(n)){
   fs.cpSync(src,path(n),{recursive:true,filter:file=>{
     // 保留各自的配乐及其循环区间。
     if (/[\\/]audio[\\/](bgm\.mp3|audio\.json)$/.test(file)) return false;
@@ -219,12 +219,12 @@ async function orders(n,art){
       .webp({quality:91}).toFile(path(n)+'ui/'+file+'.webp');
   }
 }
-async function stamp(file,art){
+async function stamp(n,file,art){
   await sharp({create:{width:192,height:192,channels:3,background:'#564b42'}})
     .composite([{input:await fit(art,172,150),left:10,top:21}])
-    .webp({quality:94}).toFile(path(24)+'economy/'+file+'Mark.webp');
+    .webp({quality:94}).toFile(path(n)+'economy/'+file+'Mark.webp');
 }
-async function equipment(art,staff){
+async function equipment(n,art,staff){
   for(const name of ['axe','axe2','pad-axe','pad-axe2','worker','pad-worker','pad-worker2']){
     const plate=name.startsWith('pad');
     const {data,info}=await sharp(src+'ui/'+name+'.webp').ensureAlpha().raw().toBuffer({resolveWithObject:true});
@@ -253,10 +253,35 @@ async function equipment(art,staff){
     }
     const s=recruit?(plate?80:119):plate?103:154;
     await sharp(data,{raw:{width,height,channels:4}}).composite([{input:await fit(recruit?staff:art,s,s),left:recruit?(plate?58:37):plate?57:42,top:recruit?(plate?72:62):plate?46:28}])
-      .webp({quality:93}).toFile(path(24)+'ui/'+name+'.webp');
+      .webp({quality:93}).toFile(path(n)+'ui/'+name+'.webp');
   }
 }
 
+if(want(25)){
+  const {bottle,blade}=await import('../../desert-well-25/tools/kits.mjs');
+  const full=bottle(),crescent=blade();
+  // 直接沿用 22 的肉排网格、纹理和货垫。水瓶从同一份网格烘焙瓶身和订单。
+  pack(25,[full,crescent]);
+  const art={...full,p:full.p.map(v=>v.clone().applyAxisAngle(vec(0,0,1),.93)),
+    n:full.n.map(v=>v.clone().applyAxisAngle(vec(0,0,1),.93))};
+  const water=await icon(art,-.2,.26,8);
+  await stamp(25,'cooked',water);
+  await orders(25,water);
+  await equipment(25,await icon(crescent,2.43,1.50,4,true),await icon(crescent,2.26,1.50,6,true));
+  for(const [file,source] of [['economy/cooked','economy/cookedMark'],['actors/hatchet','ui/axe']]){
+    await sharp(path(25)+source+'.webp').resize(48).webp().toFile(path(25)+file+'.webp');
+  }
+  // V33 仍会解析这些材质。沙漠改用三维植被和水井，只留加载占位。
+  for(const group of ['landscape/canopy-light forest-floor fir-shadow fir snow glacier quartz',
+    'actors/bear-fur bear-curled bear-earth bear-settled bear-stretched bear-upright',
+    'economy/furnace furnaceLight furnaceShadow ports']){
+    const [dir,names]=group.split('/');
+    for(const name of names.split(' ')){
+      const file=dir+'/'+name+'.webp';
+      await sharp(src+file).resize(8,8).webp().toFile(path(25)+file);
+    }
+  }
+}
 if(want(24)){
   // 雪林使用 22 的完整松树材质及逐棵树的光照图集。
   const bars=await readModel('dongpo-pork','gold',[49,13.05,32],name=>color(name==='gold0'?0xffbd19:0xfff898));
@@ -264,10 +289,10 @@ if(want(24)){
   const stone=ore();
   pack(24,[stone,bars,tool]);
   const gold=await icon(bars,.42,.82,7);
-  await stamp('cooked',gold);
-  await stamp('raw',await icon(stone,.46,1,7));
+  await stamp(24,'cooked',gold);
+  await stamp(24,'raw',await icon(stone,.46,1,7));
   await orders(24,gold);
-  await equipment(await icon(tool,2.43,1.50,4,true),await icon(tool,2.26,1.50,6,true));
+  await equipment(24,await icon(tool,2.43,1.50,4,true),await icon(tool,2.26,1.50,6,true));
   // 兼容 V33 的贴图加载表，旧的肉类和斧头纹理不随矿场资源发出。
   for(const [file,source] of [['economy/raw','economy/rawMark'],['economy/cooked','economy/cookedMark'],['actors/hatchet','ui/axe']]){
     await sharp(path(24)+source+'.webp').resize(48).webp().toFile(path(24)+file+'.webp');

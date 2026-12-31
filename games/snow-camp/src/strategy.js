@@ -16,6 +16,7 @@ function goal(id) {
 }
 export function choose(g,size) {
   const h=g.hero,raw=size('raw'), cooked=size('cooked');
+  const revenue=g.revenue??T.revenue;
   const money=(h.cash.n+h.cash.pending)*T.bill;
   const next=autoOrder.find(id=>available(g,id));
   // 被击败的猎物只有有限的残余物料。用不同目标区分挥斧、拾取与留在原地。
@@ -49,19 +50,19 @@ export function choose(g,size) {
   }
   // 柜台在途的订单也会继续出餐。冰湾回营时一次备好冰原门和末条传送带的货款。
   const serving = g.order + g.serving + size('counter');
-  const committed = money + Math.floor(serving*T.revenue/T.order) - Math.floor(g.order*T.revenue/T.order/T.bill)*T.bill;
+  const committed = money + Math.floor(serving*revenue/T.order) - Math.floor(g.order*revenue/T.order/T.bill)*T.bill;
   if(g.supply && !g.dispatch && !g.hp[2] && (next==='glacier'||next==='dispatch')){
     const budget=due(g,'dispatch')+(next==='glacier'?due(g,next):0);
     if(cooked && (g.target?.id==='sell'||cooked>=T.capacity||!size('grill')||
-      committed+cooked*T.revenue/T.order>=budget))return goal('sell');
+      committed+cooked*revenue/T.order>=budget))return goal('sell');
     if(committed>=due(g,next) && (next==='dispatch'||raw+meatLeft(3,g.hp[3])<=T.capacity))return goal(next);
     if(committed<due(g,next) && size('grill'))return goal('grill');
   }
   // 手动提前接上出餐带时，计入两条线上已有的货。
   if(next==='glacier' && g.dispatch && g.supply && raw+meatLeft(3,g.hp[3])<=T.capacity){
     const orders=Math.floor((size('store')+size('west')+size('grill')+size('counter')+g.serving+g.order)/T.order);
-    const prepaid=Math.floor(g.order*T.revenue/T.order/T.bill)*T.bill;
-    if(money>=due(g,next) || money+orders*T.revenue-prepaid>=due(g,next))return goal(next);
+    const prepaid=Math.floor(g.order*revenue/T.order/T.bill)*T.bill;
+    if(money>=due(g,next) || money+orders*revenue-prepaid>=due(g,next))return goal(next);
   }
   // 生熟两摞独立承载。满背生肉碰上烤盘已满时，先带走一批熟肉再继续投料。
   if(cooked && (g.target?.id==='sell'||g.dispatch||cooked>=T.capacity||
@@ -70,7 +71,7 @@ export function choose(g,size) {
   // 从猛犸猎场回来，只取够接通两条传送带和招募北侧猎手的原料。
   const buildCost=['supply','dispatch','mammothHunter'].reduce((cost,id)=>
     cost+(g.unlocked[id]==null?due(g,id):0),0);
-  const batch=Math.min(T.capacity,Math.ceil((buildCost-money)/T.revenue)*T.order);
+  const batch=Math.min(T.capacity,Math.ceil((buildCost-money)/revenue)*T.order);
   if(next==='supply' && g.hunter && g.strikes[1]>=2 && raw && !cooked && raw<batch &&
     (g.target?.kind==='hunt'||g.target?.id==='store') && size('store'))return goal('store');
   if(raw && (g.supply||g.strikes[2]||g.strikes[1]||g.target?.id==='heat') &&
@@ -92,7 +93,7 @@ export function choose(g,size) {
   if(next==='hunter' && !g.north)want+=Math.min(100,due(g,'north'));
   if(next==='axe2' && !g.north)want+=due(g,'north');
   if(next==='supply')want+=price('dispatch')+(g.mammothHunter?0:price('mammothHunter'));
-  const orderSize=Math.max(1,Math.ceil((want-money)/T.revenue));
+  const orderSize=Math.max(1,Math.ceil((want-money)/revenue));
   const required=Math.max(0,Math.min(T.capacity,orderSize*T.order-serving-size('grill')));
   if(raw && (raw>=required || raw+cooked>=T.capacity))return goal('heat');
   if(!required)return goal(size('grill')&&!g.dispatch?'grill':next);

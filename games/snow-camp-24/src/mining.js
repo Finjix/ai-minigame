@@ -53,5 +53,4 @@ export const pick={
 };
 export function mining({g}){
   g.tool=pick;
-  return {autoRun:820};
 }

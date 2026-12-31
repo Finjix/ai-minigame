@@ -171,13 +171,17 @@ function stepCroc(rig,b,height,open,jump){
 }
 
 export function iceCroc(scene,g,art,ore){
+  return landCroc(scene,g,art,spine=>iceSpurs(spine,ore));
+}
+
+export function landCroc(scene,g,art,attach){
   const bear=scene.getObjectByName('Polar bear'),arc=scene.getObjectByName('Claw arc');
   const rig=crocodile(),{root,lower,upper,mat,spine}=rig;
-  const crest=iceSpurs(spine,ore);
+  const crest=attach?.(spine);
   const shade=crocShadow(scene,rig);
   scene.add(root);
   art.hitMaterial(mat,0,true);
-  art.hitMaterial(crest,0,true);
+  if(crest)art.hitMaterial(crest,0,true);
   return t=>{
     root.visible=bear.visible;
     bear.visible=arc.visible=false;
@@ -216,6 +220,6 @@ export function iceCroc(scene,g,art,ore){
     stepCroc(rig,b,height,open,jump);
     shade(scale,open,height);
     flash(art,g,mat,0,t);
-    flash(art,g,crest,0,t);
+    if(crest)flash(art,g,crest,0,t);
   };
 }

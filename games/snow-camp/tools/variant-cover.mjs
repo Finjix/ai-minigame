@@ -4,18 +4,18 @@ import sharp from 'sharp';
 import { withPreview } from '../../../tools/preview.mjs';
 
 for(const n of process.argv.slice(2).map(Number)){
-  if(![23,24].includes(n))throw Error('仅支持试玩 23、24');
-  const game='snow-camp-'+n;
+  if(![23,24,25].includes(n))throw Error('仅支持试玩 23、24、25');
+  const game=n===25?'desert-well-25':'snow-camp-'+n;
   const shot=await withPreview(game,'speed=1',async page=>{
     await page.waitForFunction(n=>{
       const d=window.__dbg,g=d.GM.G;
-      if(g.time<(n===23?1.1:1.91))return false;
+      if(g.time<(n===23?1.1:n===25?1.02:1.91))return false;
       d.paused=true;
       return true;
     },{timeout:30000},n);
     return page.evaluate(n=>{
       const w=window.__dbg.world;
-      const [x,z,span]=n===23?[962,-720,1080]:[866,-705,847];
+      const [x,z,span]=n===23?[962,-720,1080]:n===25?[520,-276,1620]:[866,-705,847];
       w.setView(...w.bigPx(x,0,z),span);
       w.render();
       return w.canvas.toDataURL();

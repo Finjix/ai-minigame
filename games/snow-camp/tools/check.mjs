@@ -1,5 +1,6 @@
 // node games/snow-camp/tools/check.mjs
 import assert from 'node:assert/strict';
+import { checkPace } from './pace.mjs';
 import { createGame } from '../src/game.js';
 import { L,T,autoOrder,upgrades,price,dist,meatLeft } from '../src/config.js';
 import { allowed } from '../src/navigation.js';
@@ -42,11 +43,12 @@ function balance(g) {
 }
 function autoRun(fps,takeover=-1) {
   const m=make(),g=m.G,h=g.hero,dt=1/fps;
+  const pace=checkPace(m);
   let deposit=false,swept=0,reversed=0,returning=false;
   const observed=new WeakMap(),cancelled=new Set();
   let westSupplied=false,dispatched=false;
   const when=(takeover*17)%54+.33,angle=takeover*2.399963;
-  for(let n=1;n<fps*90 && n/fps<g.endAt;n++){
+  for(let n=1;n<fps*T.cap && n/fps<g.endAt;n++){
     const t=n/fps;
     const moving=takeover>=0 && t>=when && t<when+1.6;
     m.input.vx=moving?Math.cos(angle):0;
@@ -54,6 +56,7 @@ function autoRun(fps,takeover=-1) {
     const bear=g.battles[0],yaw=bear.yaw;
     const danger=g.danger;
     m.update(t,dt,t>=T.start && (takeover<0 || t<when || t>when+1.6+T.idle));
+    if(takeover<0)pace(dt);
     if(t<T.start && takeover<0)assert.deepEqual(h.p,L.spawn);
     if(takeover<0) {
       if(g.stock.west+g.incoming.west>0)westSupplied=true;
@@ -92,7 +95,7 @@ function autoRun(fps,takeover=-1) {
     if(takeover<0 || n%6===0)balance(g);
   }
   const tag='fps='+fps+' takeover='+takeover+' '+g.target?.id+' '+h.p;
-  assert.ok(g.endAt<90,tag);
+  assert.ok(g.endAt<T.cap,tag);
   assert.equal(g.step,9,tag);
   assert.equal(g.spent,1800,tag);
   assert.ok(g.log.length<80,tag);
@@ -118,7 +121,7 @@ function autoRun(fps,takeover=-1) {
     assert.deepEqual(g.strikes.slice(2),[16,20]);
     assert.ok(g.battles[2].dodges>=3 && g.battles[3].dodges>=4);
     assert.ok(g.battles[2].deadAt<g.unlocked.glacier && g.battles[3].deadAt<g.unlocked.dispatch);
-    assert.ok(g.unlocked.dispatch>=50 && g.unlocked.dispatch<T.mid);
+    assert.ok(g.unlocked.dispatch>=T.mid && g.endAt<T.cap);
     assert.equal(g.endAt,g.unlocked.dispatch+T.endAfter);
     assert.ok(g.battles.every((b,i)=>b.dodges>=1 && !b.hits && b.dodges+Number(cancelled.has(i))===b.swings));
     assert.equal(g.meatLost,0);
@@ -437,10 +440,10 @@ for(const id of ['store','west','grill']) {
   assert.equal(g.sold,0);
   assert.equal(h.raw,T.capacity);
   g.stock.grill=80;g.yielded=80+h.raw;
-  for(let n=31;n<=2100 && n/30<g.endAt;n++){
+  for(let n=31;n<=T.cap*30 && n/30<g.endAt;n++){
     m.update(n/30,1/30,true);balance(g);
   }
-  assert.ok(g.endAt<70);
+  assert.ok(g.endAt<T.cap);
 }
 // 手动交半款、走开、回到地砖继续支付。不得提早扣第二次升级的费用。
 {

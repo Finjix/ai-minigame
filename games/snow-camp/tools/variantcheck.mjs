@@ -1,5 +1,6 @@
 // node games/snow-camp/tools/variantcheck.mjs
 import assert from 'node:assert/strict';
+import { checkPace } from './pace.mjs';
 import {createGame} from '../src/game.js';
 import {L,T,autoOrder} from '../src/config.js';
 import {allowed,walkRoute,clear} from '../src/navigation.js';
@@ -113,22 +114,24 @@ console.log('独立索敌、主角未接战时连续投矛和锁门隔离通过'
 function run(fps,take=-1){
   const m=make(rescue),g=m.G,dt=1/fps;
   const start=.35+(take*17)%54,dir=take*2.399963;
-  for(let f=1;f/fps<Math.min(g.endAt,94);f++){
+  const pace=checkPace(m);
+  for(let f=1;f/fps<Math.min(g.endAt,T.cap);f++){
     const t=f/fps,manual=take>=0&&t>=start&&t<start+1.6;
     m.input.vx=manual?Math.cos(dir):0;m.input.vz=manual?Math.sin(dir):0;
     m.update(t,dt,t>=T.start&&(take<0||t<start||t>start+1.6+T.idle));
+    if(take<0)pace(dt);
     for(const r of g.rescue.team){
       assert.ok(r.p.every(Number.isFinite));
       if(!g.blocked(...r.p))assert.ok(allowed(...r.p,g));
     }
     if(take<0||f%6===0)balance(g);
   }
-  assert.ok(g.endAt<94&&g.step===9&&g.spent===1800,
+  assert.ok(g.endAt<T.cap&&g.step===9&&g.spent===1800,
     JSON.stringify({fps,take,p:g.hero.p,last:g.log.slice(-8)}));
   if(take<0){
     assert.deepEqual(g.hp,[0,0,0,0]);assert.equal(g.meatLost,0);
     assert.deepEqual(Object.keys(g.unlocked),autoOrder);
-    assert.ok(g.unlocked.dispatch<T.mid);
+    assert.ok(g.unlocked.dispatch>=T.mid&&g.endAt<T.cap);
     assert.ok(g.battles.every(b=>b.dodges>0&&!b.hits&&!b.helperHits&&b.deadAt+T.lootDelay<g.endAt));
     assert.ok(g.helpers.length===2&&g.battles.slice(0,2).every(b=>b.assisted>0&&b.helperDodges>0));
     assert.equal(g.rescue.team.length,8);

@@ -121,7 +121,13 @@ if (wonAt === null || wonAt >= 60) {
   errors.push('已经通关，仍弹出了中间页');
 }
 if (!hold && wonAt === null) errors.push('自动玩超时，未完成最后一次解锁');
-else if (!hold && !tap && wonAt >= 60) errors.push('自动玩未在 60 秒前通关');
+else if (!hold && !tap) {
+  // 营地四版与手动同速，完整路线经过中间页。其他试玩仍应在首个中间页之前完成。
+  const normalCamp = ['snow-camp','snow-camp-23','snow-camp-24','desert-well-25'].includes(game);
+  if (normalCamp) {
+    if (wonAt < 60 || end >= 115) errors.push('营地常速路线应经过中间页，并在封顶前完成建设和结尾');
+  } else if (wonAt >= 60) errors.push('自动玩未在 60 秒前通关');
+}
 if (!(jump - end >= 5 && jump - end < 5.05)) errors.push('结束页应在显示 5 秒后跳转');
 
 const downloads = logs.filter(line => line.includes('playable_controller download:'));

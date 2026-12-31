@@ -40,7 +40,8 @@ export function packPoint(h,kind,n) {
   let x=h.p[0]-s*back+c*side,z=h.p[1]-c*back-s*side;
   // 背两摞时钞票在最外侧，背对炉子也要给捆钞留出半个宽度。
   const dx=x-L.hearth[0],dz=z-L.hearth[1],r=Math.hypot(dx,dz);
-  if(r<122 && r>0) {x+=dx*(122/r-1);z+=dz*(122/r-1);}
+  const clearance=h.carryClearance??122;
+  if(r<clearance && r>0) {x+=dx*(clearance/r-1);z+=dz*(clearance/r-1);}
   return [x,42+n*T.stepHeight[kind]+(h.jolt||0),z];
 }
 function place(list,kind,p,count=1,angle=0,roll=0) {
@@ -134,7 +135,7 @@ export function createCargo(g,play) {
     if(h.wait==='cash')h.actT=g.time;
   });
 
-  // 已预订的落点计入容量，飞行中只算一次。原料进炉后才转成烤肉。
+  // 已预订的落点计入容量，飞行中只算一次。设备接收原料后仍要保留成品落点，直到出货。
   function size(id) { return (id in stock?stock[id]:h[id])+incoming[id]; }
   function transfer(kind,from,id,duration,arc,delay=0,via=null) {
     const held = id==='raw'||id==='cooked';
@@ -147,16 +148,18 @@ export function createCargo(g,play) {
       if(held) { h[id]++; h.actT=g.time; play('pickup',{vol:.28,gap:.08}); }
       else stock[id]++;
     },delay);
+    return v;
   }
   function cook(from,via,delay=0) {
-    const dest=workshop(0,0,222);
+    const station=g.station;
+    const dest=station?.inlet??workshop(0,0,222);
     incoming.grill++;
     const v=item('raw',from);
     v.dest='grill';
     v.via=via;
     v.goto(()=>dest,via? .26+via.duration+.28 : .32,via?51:123,()=>{
+      if(station){station.feed();return;}
       incoming.grill--;
-      // 炉顶只进生肉。成品从正面出料槽外缘落到烤盘。
       transfer('cooked',workshop(0,117,35),'grill',.21,22);
       g.flare=g.time;
       play('pop',{vol:.2,gap:.09,rate:.9});
@@ -165,7 +168,7 @@ export function createCargo(g,play) {
   function belt(raw) {
     const src=raw?'store':'grill';
     const a=raw?workshop(434,-12,23):workshop(-1,234,23);
-    const b=raw?workshop(123,-12,23):workshop(-1,459,23);
+    const b=raw?(g.station?.beltEnd??workshop(123,-12,23)):workshop(-1,459,23);
     const via={a,b,duration:Math.hypot(a[0]-b[0],a[2]-b[2])/T.beltSpeed};
     const p=slot(src,--stock[src]);
     if(raw) cook(p,via);
@@ -195,8 +198,8 @@ export function createCargo(g,play) {
       g.serving--;
       g.sold++;
       g.order++;
-      // 四份合计十捆，零头按本单进度取整。
-      const bills=T.revenue/T.bill/T.order;
+      // 每笔按本单进度取整，兼容各版商品单价。
+      const bills=(g.revenue??T.revenue)/T.bill/T.order;
       const count=Math.floor(bills*g.order)-Math.floor(bills*(g.order-1));
       h.cash.receive(L.cash,count);
       g.income+=count*T.bill;
@@ -234,6 +237,7 @@ export function createCargo(g,play) {
       } else v.ry=v.lost?k*7:h.heading*k;
       // 先举高再把肉投进炉口，水平运动滞后于抬升，避开外沿。
       if(v.kind==='raw' && v.dest==='grill' && (!v.via || a===v.via.b)){
+        if(g.station?.path){v.p=g.station.path(a,b,k);continue;}
         height=128;
         const y=a[1]+k*(b[1]-a[1])+4*k*(1-k)*height;
         const s=clamp((k-.4)/.42),u=s*s*(3-2*s);
@@ -241,6 +245,10 @@ export function createCargo(g,play) {
         continue;
       }
       v.roll=v.lost?Math.sin(k*Math.PI*2)*.94:v.via?0:Math.sin(k*Math.PI)*.35;
+      if(v.kind==='cooked'&&v.dest==='grill'&&g.station){
+        g.station.discharge(v,a,b,k);
+        continue;
+      }
       v.p=[a[0]+k*(b[0]-a[0]),a[1]+k*(b[1]-a[1])+4*k*(1-k)*height,a[2]+k*(b[2]-a[2])];
     }
     for(let i=count;i<flights.length;i++)flights[keep++]=flights[i];
