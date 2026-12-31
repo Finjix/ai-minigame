@@ -60,6 +60,9 @@ node tools/record.mjs --html D:/GOFCN_拉网捕鱼_试玩.html D:/GOFCN44065_围
 | `bear-fishing` | [BJ-试玩19抢鱼之熊](games/bear-fishing/README.md) | 冰湖撒网、运鱼过熊群，卖鱼排雇护卫、建双哨塔和自动运鱼带 |
 | `icefish-archers` | [BJ-试玩20冰河渔场-连弩散射](games/icefish-archers/README.md) | 普通版渔场，四排鱼群、五箭连射，招六名弓手，接通两条传送带，扩建汤锅区 |
 | `bear-fishing-croc` | [BJ-试玩21抢鱼之熊-鳄鱼突袭](games/bear-fishing-croc/README.md) | 等大鳄鱼游远再撒网，躲开雪道上的小鳄鱼，雇护卫、建双塔守住运鱼路线 |
+| `snow-camp` | [BJ-试玩22雪境营地-区域解锁](games/snow-camp/README.md) | 飞斧狩猎、侧闪反击、受击掉肉。招募猎手夹击白熊、围猎猛犸。四种敌人被击败时爆出大量肉，本局不再刷新。接通双传送带，烤肉接单、开门探索 |
+| `snow-camp-23` | [BJ-试玩23雪境营地-破冰救援](games/snow-camp-23/README.md) | 每个猎区的首领身后有两名冰封猎人。绕到背后挥斧救人，最多八人跟随并独立瞄准射程内的怪物投矛 |
+| `snow-camp-24` | [BJ-试玩24雪境营地-冰晶矿场](games/snow-camp-24/README.md) | 蓝衣猎人和矿工各用一把大矿镐，升级增加体积和攻速。收紫晶、炼金锭、接订单 |
 | `underwater-log-q` | [水下巨木 · Q 版](games/underwater-log-q/README.md) | V21 卡通换皮、按原版清单匹配网格 |
 | `icefish-tanghulu` | [瀑布捕鱼 · 糖葫芦版](games/icefish-tanghulu/README.md) · 砸冰取串、熬糖、卖货、建坝 | 独立玩法、时间线导出、冰面折射 |
 | `dongpo-pork` | [砂锅东坡肉 · 有食堂版](games/dongpo-pork/README.md) · 投柴生火、打包卖货、顾客进食堂 | D14 写实底图、解锁补丁、风雪、多种居民 |
@@ -85,6 +88,9 @@ node tools/record.mjs --html D:/GOFCN_拉网捕鱼_试玩.html D:/GOFCN44065_围
 | 流程回归 | `node tools/flowcheck.mjs <游戏名>`，可选 `--hold`、`--hold=20`、`--tap=<秒>`、`--shots=<目录>` |
 | 摇杆与直接收款回归 | `node tools/controlcheck.mjs <游戏名>`，适用于接入共享摇杆和钱包的游戏，需启动预览服务 |
 | 19、20、21 玩法回归 | `node tools/marketcheck.mjs`，离线测试步伐、接货、自动转身、射速、存货、收支、护鱼、鳄鱼捕食、靠岸时机、受击和中途接管 |
+| 22 区域解锁回归 | `node games/snow-camp/tools/check.mjs`，检查转身、换目标、跨区战斗、帮手伤害与闪避、受击掉肉和余额、击败后不刷新、满背补捡、炉边碰撞、营门、分次付款、库存收支、双传送带与中途接管 |
+| 23 玩法回归 | `node games/snow-camp/tools/variantcheck.mjs`，检查冰封位置、绕行通路、破冰、投矛、四区战斗、收支和中途接管 |
+| 22、24 换皮对照 | 启动预览服务后执行 `node games/snow-camp/tools/skincheck.mjs`，核对主角正背面、巨鳄脊骨、雪地、雪松、冰湖、冰原、矿镐数量与三档尺寸、真实攻速、单击伤害和两版建设顺序 |
 | 定格截图或读取状态 | `node tools/shot.mjs <游戏名> "<网址参数>" "<条件>" <输出.jpg> [张数] [间隔毫秒]`，输出写 `--eval` 时计算表达式 |
 | 查看模型体积 | `node tools/glbsize.mjs <模型.glb> [其他模型.glb…]` |
 | 导出离线网页 | 正常打包后运行 `node tools/html.mjs <游戏名> [输出.html]`，默认输出 `build/<游戏名>/<游戏名>.html` |
